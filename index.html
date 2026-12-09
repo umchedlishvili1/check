@@ -261,9 +261,10 @@ function enc(b,dim,q){return new Promise(function(res,rej){var img=new Image(),u
   var r=Math.min(1,dim/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));
   c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(x){x?res(x):rej(new Error("სურათი ვერ დამუშავდა"))},"image/jpeg",q)};
   img.onerror=function(){rej(new Error("სურათი ვერ წაიკითხა"))};img.src=u})}
-/* ფოტო ინახება Firestore-ში (დაპატარავებული, ≤ ~700KB) */
-async function fit(b){var dim=1000,q=.6,x=await enc(b,dim,q);for(var i=0;i<5&&x.size>700000;i++){dim=Math.round(dim*.75);q=Math.max(.4,q-.05);x=await enc(b,dim,q)}
-  if(x.size>900000)throw new Error("ფოტო ძალიან დიდია");return rd(x)}
+/* ფოტო ინახება Firestore-ში (მაღალი ხარისხი, ერთი დოკუმენტი ≤ 1MB, ამიტომ ≤ ~740KB) */
+async function fit(b){var dim=2400,q=.88,x=await enc(b,dim,q);
+  for(var i=0;i<12&&x.size>740000;i++){if(q>.66)q=Math.round((q-.06)*100)/100;else dim=Math.round(dim*.86);x=await enc(b,dim,q)}
+  if(x.size>740000)throw new Error("ფოტო ძალიან დიდია");return rd(x)}
 var cache={};
 var AS={upload:async function(b){var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),d=await fit(b);
     await DB.doc("photos/"+id).set({d:d,t:Date.now()});cache[id]=d;return{id:id,url:""}},
@@ -338,7 +339,7 @@ $("th").onclick=$("th0").onclick=function(){theme(1)};theme();
 /* photos */
 async function getA(){if(A===null){try{A=(window.claude&&await claude.use("assets"))||false}catch(e){A=false}}return A}
 function shrink(file){return new Promise(function(res,rej){var img=new Image(),u=URL.createObjectURL(file);img.onload=function(){var r=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej(new Error("სურათი ვერ დამუშავდა"))},"image/jpeg",.72)};img.onerror=function(){rej(new Error("სურათი ვერ წაიკითხა"))};img.src=u})}
-async function upload(fl){var a=await getA();if(!a)throw new Error("ფოტოს ატვირთვა ამ რეჟიმში მიუწვდომელია");var ids=[];for(var i=0;i<fl.length;i++){var r=await a.upload(await shrink(fl[i]));ids.push(r.id)}return ids}
+async function upload(fl){var a=await getA();if(!a)throw new Error("ფოტოს ატვირთვა ამ რეჟიმში მიუწვდომელია");var ids=[];for(var i=0;i<fl.length;i++){var r=await a.upload(fl[i]);ids.push(r.id)}return ids}
 function phURL(id){return A&&A.urlFor?A.urlFor(id):Promise.resolve("/_blob/"+id)}
 function picker(onids,btn){var inp=el("input");inp.type="file";inp.accept="image/*";inp.multiple=true;inp.style.display="none";
   inp.onchange=function(){if(!inp.files.length)return;var old=btn.textContent;btn.textContent="⏳ იტვირთება…";btn.disabled=true;
