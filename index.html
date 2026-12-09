@@ -6,6 +6,9 @@
 <meta name="claude:search" content="ფილიალების ინვენტარის მობილურზე მორგებული აპლიკაცია: ფილიალის არჩევა, IT, სამეურნეო, გენერატორის და ელექტრო ნივთების აღრიცხვა ინვენტარის ნომრით, პრიორიტეტით და ფოტოებით, მომხმარებლები და ადმინ პანელი, ბნელი რეჟიმი, Excel ექსპორტი. Asset register, inventory.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--tx:#18202e;--mut:#667388;--bd:#e1e6ee;--soft:#eef2f8;--ac:#2563eb;--act:#fff;--ok:#16874a;--wr:#c27a0a;--bad:#d13b2e;--sh:0 1px 2px rgba(20,30,50,.06),0 4px 14px rgba(20,30,50,.05);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f131a;--card:#181e28;--tx:#e9eef6;--mut:#92a0b4;--bd:#283141;--soft:#212a38;--ac:#6ea0ff;--act:#08101e;--ok:#4cc884;--wr:#e5b04f;--bad:#f2857a;--sh:none}}
@@ -79,9 +82,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <div class="msg" id="lmsg"></div>
   <button class="p" id="lbtn" style="width:100%">შესვლა</button>
   <div id="rstW" class="hide"><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0 4px"><h2>ადმინის პაროლის აღდგენა</h2>
-    <label>აღდგენის კოდი (თუ დაკარგეთ — ჩაწერეთ RESET; ჩანაწერები არ წაიშლება)</label><input id="rcode" autocapitalize="characters">
+    <label>აღდგენის კოდი</label><input id="rcode" autocapitalize="characters">
     <label>ახალი პაროლი</label><input id="rnew" type="password"><div class="msg" id="rmsg"></div>
     <button class="p" id="rbtn" style="width:100%">პაროლის შეცვლა</button></div>
+  <div id="migW" class="hide"><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0 4px"><h2>⬆ ძველი მონაცემების გადატანა</h2>
+    <p class="mut" style="font-size:14px;margin:4px 0 8px">ამ მოწყობილობაზე ნაპოვნია ადრე შენახული მონაცემები (მომხმარებლები, ჩანაწერები, ფოტოები). გადაიტანეთ Firebase-ში, რომ ყველა მოწყობილობაზე ჩანდეს. უკვე არსებულს არ გადააწერს.</p>
+    <button class="p" id="migBtn" style="width:100%">გადატანა</button><div class="mut" id="migMsg" style="font-size:14px;margin-top:6px"></div></div>
   <div style="display:flex;justify-content:space-between;margin-top:10px"><button class="sm" id="rst">🔑 ადმინის პაროლის აღდგენა</button><button class="sm" id="th0">🌓 თემა</button></div>
 </div>
 
@@ -203,48 +209,49 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 <div id="lb" class="hide"><img id="lbi" alt=""><div style="display:flex;gap:10px"><button id="lbd" class="d hide">🗑 წაშლა</button><button id="lbx">დახურვა</button></div></div>
 
 <script>
-/* ადგილობრივი ბაზა (localStorage) და ჩამოტვირთვა — GitHub Pages-ზე გასაშვებად */
+/* მონაცემთა ბაზა: Firebase Firestore (საერთო ყველა მოწყობილობაზე). მორგება: config.js */
 (function(){
-var K="inv_local_db",st={};try{st=JSON.parse(localStorage.getItem(K)||"{}")}catch(e){}
-var subs=[];
-function persist(){try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}
-function notify(){subs.slice().forEach(function(f){f()})}
-function cl(x){return JSON.parse(JSON.stringify(x))}
-function mk(id,d){return{id:id,exists:d!==undefined,data:function(){return d===undefined?undefined:cl(d)},metadata:{fromCache:false,hasPendingWrites:false}}}
-function Doc(path){
-  var i=path.indexOf("/"),col=path.slice(0,i),id=path.slice(i+1);
-  return{id:id,path:path,
-    get:function(){return Promise.resolve(mk(id,(st[col]||{})[id]))},
-    set:function(d){(st[col]=st[col]||{})[id]=cl(d);persist();notify();return Promise.resolve()},
-    update:function(d){var o=(st[col]=st[col]||{})[id]||{};for(var k in d)o[k]=cl(d[k]);st[col][id]=o;persist();notify();return Promise.resolve()},
-    delete:function(){if(st[col])delete st[col][id];persist();notify();return Promise.resolve()},
-    onSnapshot:function(n){var f=function(){n(mk(id,(st[col]||{})[id]))};subs.push(f);setTimeout(f,0);return function(){subs=subs.filter(function(x){return x!==f})}}};
-}
-function Q(col,flt){
-  function snap(){var c=st[col]||{};var docs=Object.keys(c).filter(function(id){return flt.every(function(f){return c[id][f[0]]===f[1]})}).map(function(id){return mk(id,c[id])});return{docs:docs,size:docs.length,empty:!docs.length}}
-  return{path:col,
-    where:function(f,o,v){return Q(col,flt.concat([[f,v]]))},
-    get:function(){return Promise.resolve(snap())},
-    onSnapshot:function(n){var f=function(){n(snap())};subs.push(f);setTimeout(f,0);return function(){subs=subs.filter(function(x){return x!==f})}},
-    doc:function(id){return Doc(col+"/"+id)},
-    add:function(d){var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);return Doc(col+"/"+id).set(d).then(function(){return Doc(col+"/"+id)})}};
-}
-var DB={doc:Doc,collection:function(c){return Q(c,[])}};
-window.addEventListener("storage",function(e){if(e.key===K){try{st=JSON.parse(e.newValue||"{}")}catch(x){}notify()}});
+var K="inv_local_db",DB=null,ready=false;
+try{var C=window.FIREBASE_CONFIG;
+  if(C&&C.apiKey&&C.projectId&&window.firebase){firebase.initializeApp(C);DB=firebase.firestore();ready=true}}catch(e){console.error(e)}
+function rd(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){rej(r.error)};r.readAsDataURL(b)})}
+function enc(b,dim,q){return new Promise(function(res,rej){var img=new Image(),u=URL.createObjectURL(b);img.onload=function(){
+  var r=Math.min(1,dim/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(x){x?res(x):rej(new Error("სურათი ვერ დამუშავდა"))},"image/jpeg",q)};
+  img.onerror=function(){rej(new Error("სურათი ვერ წაიკითხა"))};img.src=u})}
+/* ფოტო ინახება Firestore-ში (დაპატარავებული, ≤ ~700KB) */
+async function fit(b){var dim=1000,q=.6,x=await enc(b,dim,q);for(var i=0;i<5&&x.size>700000;i++){dim=Math.round(dim*.75);q=Math.max(.4,q-.05);x=await enc(b,dim,q)}
+  if(x.size>900000)throw new Error("ფოტო ძალიან დიდია");return rd(x)}
+var cache={};
+var AS={upload:async function(b){var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),d=await fit(b);
+    await DB.doc("photos/"+id).set({d:d,t:Date.now()});cache[id]=d;return{id:id,url:""}},
+  urlFor:function(id){if(cache[id])return Promise.resolve(cache[id]);
+    return DB.doc("photos/"+id).get().then(function(s){var u=s.exists?s.data().d:"";if(u)cache[id]=u;return u}).catch(function(){return""})}};
+/* ძველი (ამ მოწყობილობის) მონაცემების გადატანა Firebase-ში */
+function oldIdb(){return new Promise(function(res,rej){var r=indexedDB.open("inv_img",1);r.onupgradeneeded=function(){r.result.createObjectStore("i")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function oldData(){try{return JSON.parse(localStorage.getItem(K)||"{}")}catch(e){return{}}}
+window.__hasLocal=function(){var o=oldData();for(var c in o)for(var i in o[c])return true;return false};
+window.__migrate=async function(log){
+  var o=oldData(),n=0,sk=0,ph=0;
+  var cols=Object.keys(o).sort(function(a,b){return a==="config"?-1:b==="config"?1:0});
+  for(var ci=0;ci<cols.length;ci++){var col=cols[ci];for(var id in o[col]){
+    var ref=DB.doc(col+"/"+id),s=await ref.get();if(s.exists){sk++;continue}
+    await ref.set(o[col][id]);n++;log("გადატანილია ჩანაწერი: "+n)}}
+  try{var d=await oldIdb(),keys=await new Promise(function(res,rej){var r=d.transaction("i").objectStore("i").getAllKeys();r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}});
+    for(var k=0;k<keys.length;k++){var id2=keys[k],ref2=DB.doc("photos/"+id2),s2=await ref2.get();if(s2.exists)continue;
+      var blob=await new Promise(function(res,rej){var r=d.transaction("i").objectStore("i").get(id2);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}});
+      if(!blob)continue;try{await ref2.set({d:await fit(blob),t:Date.now()});ph++;log("გადატანილია ფოტო: "+ph)}catch(e){}}
+  }catch(e){}
+  return{n:n,skipped:sk,photos:ph}};
 window.claude={use:function(n){
-  if(n==="db")return Promise.resolve(DB);
+  if(n==="db")return Promise.resolve(ready?DB:null);
   if(n==="user")return Promise.resolve({isOwner:function(){return Promise.resolve(false)}});
+  if(n==="assets")return Promise.resolve(ready?AS:null);
   if(n==="downloads")return Promise.resolve({save:function(o){
     var b=new Blob([o.data],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href)},2000);return Promise.resolve()}});
   return Promise.resolve(null)}};
-window.claude.use_=window.claude.use;
-var AS={upload:function(b){var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);return idb().then(function(d){return new Promise(function(res,rej){var t=d.transaction("i","readwrite");t.objectStore("i").put(b,id);t.oncomplete=function(){res({id:id,url:""})};t.onerror=function(){rej(t.error)}})})},
-urlFor:function(id){return idb().then(function(d){return new Promise(function(res){var r=d.transaction("i").objectStore("i").get(id);r.onsuccess=function(){res(r.result?URL.createObjectURL(r.result):"")};r.onerror=function(){res("")}})})}};
-function idb(){return new Promise(function(res,rej){var r=indexedDB.open("inv_img",1);r.onupgradeneeded=function(){r.result.createObjectStore("i")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
-window.claude.use=function(n){return n==="assets"?Promise.resolve(AS):window.claude.use_(n)};
-window.__dbDump=function(){return JSON.stringify(st)};
 })();
 </script>
 <script>
@@ -273,7 +280,7 @@ function CATS(){return(cfg&&cfg.cats)||DCATS}
 function PROVS(){return(cfg&&cfg.provs)||DPROV}
 function can(p){return ME&&(ME.admin||(ME.perms&&ME.perms[p]))}
 function uname(u){return u==="admin"?"ადმინი":(users[u]&&users[u].name)||u}
-function err(e){alert("შეცდომა: "+((e&&e.message)||e)+"\nთუ ჩაწერა ვერ ხერხდება, ადმინმა უნდა მოგცეთ რედაქტირების უფლება ბმულზე.")}
+function err(e){alert("შეცდომა: "+((e&&e.message)||e)+"\nთუ ჩაწერა ვერ ხერხდება, შეამოწმეთ ინტერნეტი და Firebase-ის წესები (Rules).")}
 function saveCfg(c){cfg=c;D.doc("config/main").set(c).catch(err);renderAll()}
 function cfgCopy(){return{cats:JSON.parse(JSON.stringify(CATS())),provs:PROVS().slice()}}
 function chip(txt,fn){var s=el("span",txt+" ","b");s.style.cssText="margin:0 6px 6px 0;font-size:14px;padding:4px 6px 4px 12px";var x=el("button","✕","d");x.style.cssText="min-height:28px;padding:0 8px;border:0;background:none";x.onclick=fn;s.appendChild(x);return s}
@@ -304,9 +311,9 @@ $("lbd").onclick=function(){if(lbCb){lbCb();$("lb").classList.add("hide")}};
 /* ---------- login & init ---------- */
 async function init(){
   var C=window.claude&&claude.use;
-  if(!C){$("lnote").textContent="გახსენით ბმული Claude-ში.";return}
+  if(!C){$("lnote").textContent="შეცდომა: გვერდი სრულად ვერ ჩაიტვირთა.";return}
   var us=await claude.use("user");D=await claude.use("db");
-  if(!D){$("lnote").textContent="ბაზა მიუწვდომელია. გახსენით ბმული Claude-ში შესული ანგარიშით.";$("lbtn").classList.add("hide");return}
+  if(!D){$("lnote").textContent=(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey)?"ბაზასთან დაკავშირება ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და განაახლეთ გვერდი.":"Firebase ჯერ არ არის მორგებული: ჩაწერეთ მონაცემები config.js ფაილში (იხ. README.md).";$("lbtn").classList.add("hide");return}
   {var l=null;try{l=localStorage.getItem("inv_last")}catch(e){}if(l)$("u").value=l}
 }
 $("lbtn").onclick=function(){
@@ -694,13 +701,21 @@ $("rbtn").onclick=function(){
   var c=$("rcode").value.trim().toUpperCase(),n=$("rnew").value;
   if(n.length<4){$("rmsg").textContent="პაროლი მინიმუმ 4 სიმბოლო";return}
   D.doc("config/admin").get().then(function(s){var d=s.exists&&s.data();
-    if(d&&d.rc&&c!=="RESET"&&d.rc!==hash(c+":rc")){$("rmsg").textContent="აღდგენის კოდი არასწორია";return}
+    if(d&&d.rc&&d.rc!==hash(c+":rc")){$("rmsg").textContent="აღდგენის კოდი არასწორია";return}
     var rc=genRC();
     return D.doc("config/admin").set({pin:hash(n+":admin"),rc:hash(rc+":rc")}).then(function(){alert("პაროლი შეიცვალა.\n\nახალი აღდგენის კოდი (შეინახეთ!): "+rc);location.reload()})}).catch(err);
 };
 $("apb").onclick=function(){var n=$("apw").value;if(n.length<4){$("amsg").textContent="მინიმუმ 4 სიმბოლო";return}
   D.doc("config/admin").update({pin:hash(n+":admin")}).then(function(){$("apw").value="";$("amsg").textContent="";alert("ადმინის პაროლი შეიცვალა")}).catch(err)};
 $("arc").onclick=function(){var rc=genRC();D.doc("config/admin").update({rc:hash(rc+":rc")}).then(function(){alert("ახალი აღდგენის კოდი (შეინახეთ!):\n\n"+rc)}).catch(err)};
+(function(){
+  if(window.__hasLocal&&window.__hasLocal()&&window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey)$("migW").classList.remove("hide");
+  $("migBtn").onclick=function(){var b=this;b.disabled=true;$("migMsg").textContent="მიმდინარეობს…";
+    window.__migrate(function(t){$("migMsg").textContent=t}).then(function(r){
+      $("migMsg").textContent="✓ დასრულდა: გადატანილია "+r.n+" ჩანაწერი"+(r.photos?", "+r.photos+" ფოტო":"")+(r.skipped?" (უკვე არსებული გამოტოვებულია: "+r.skipped+")":"")+". ახლა შედით ჩვეულებრივად.";
+      try{localStorage.setItem("inv_migrated","1")}catch(e){}
+    }).catch(function(e){b.disabled=false;$("migMsg").textContent="შეცდომა: "+((e&&e.message)||e)+" — შეამოწმეთ Firebase-ის Rules და ინტერნეტი."})}
+})();
 fillCats();init();
 </script>
 </body>

@@ -1,0 +1,8 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{col}/{doc} {
+      allow read, write: if col in ['users','files','custom','config','photos'];
+    }
+  }
+}

@@ -1,3 +1,10 @@
-// ჩაწერეთ Supabase-ის მონაცემები (იხ. README.md). ცარიელის შემთხვევაში მონაცემები მხოლოდ ამ ბრაუზერში ინახება.
-window.SUPABASE_URL = "";
-window.SUPABASE_KEY = "";
+// Firebase-ის მონაცემები. აიღეთ: Firebase Console → ⚙ Project settings → General → Your apps → Web app → firebaseConfig
+// ჩაწერეთ თქვენი მნიშვნელობები ბრჭყალებში და შეინახეთ. ეს გასაღებები საიდუმლო არ არის.
+window.FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
