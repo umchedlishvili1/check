@@ -73,7 +73,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 
 <div id="login" class="card" style="max-width:400px;margin:8vh auto">
   <h1>ფილიალების ინვენტარი</h1>
-  <p class="mut" id="lnote">ადმინის შესვლა: მომხმარებელი admin (პირველ შესვლაზე ჩაწერილი პაროლი დაგიმახსოვრდებათ). სხვები შედიან ადმინისგან მიღებული მონაცემებით.</p>
+  <p class="mut" id="lnote">ადმინის შესვლა: მომხმარებელი ucha (პირველ შესვლაზე ჩაწერილი პაროლი დაგიმახსოვრდებათ). სხვები შედიან ადმინისგან მიღებული მონაცემებით.</p>
   <label>მომხმარებელი</label><input id="u" autocomplete="username" autocapitalize="none">
   <label>პაროლი (PIN)</label><input id="pw" type="password" autocomplete="current-password">
   <div class="msg" id="lmsg"></div>
@@ -289,7 +289,7 @@ async function init(){
 $("lbtn").onclick=function(){
   var u=$("u").value.trim().toLowerCase(),p=$("pw").value;
   if(!u||!p){$("lmsg").textContent="შეიყვანეთ მომხმარებელი და პაროლი";return}
-  if(u==="admin"){D.doc("config/admin").get().then(function(s){var go=function(rc){try{localStorage.setItem("inv_last",u)}catch(e){}if(rc)alert("⚠️ აღდგენის კოდი — შეინახეთ!\n\n"+rc+"\n\nმისი საშუალებით შეძლებთ ადმინის პაროლის განულებას.");start({u:"admin",admin:true,perms:{}})};
+  if(u==="ucha"){D.doc("config/admin").get().then(function(s){var go=function(rc){try{localStorage.setItem("inv_last",u)}catch(e){}if(rc)alert("⚠️ აღდგენის კოდი — შეინახეთ!\n\n"+rc+"\n\nმისი საშუალებით შეძლებთ ადმინის პაროლის განულებას.");start({u:"admin",admin:true,perms:{}})};
     if(!s.exists){var rc=genRC();D.doc("config/admin").set({pin:hash(p+":admin"),rc:hash(rc+":rc")}).then(function(){go(rc)});return}
     if(s.data().pin!==hash(p+":admin")){$("lmsg").textContent="არასწორი პაროლი";return}
     if(!s.data().rc){var r2=genRC();D.doc("config/admin").update({rc:hash(r2+":rc")}).then(function(){go(r2)});return}
@@ -474,7 +474,7 @@ permBoxes($("nperms"),newPerms);
 $("ucreate").onclick=function(){
   var u=$("nu").value.trim().toLowerCase(),p=$("np").value;
   if(!/^[a-z0-9ა-ჰ_.-]+$/.test(u)){$("umsg").textContent="სახელში გამოიყენეთ მხოლოდ ასოები, ციფრები, _ . -";return}
-  if(u==="admin"||users[u]){$("umsg").textContent="ასეთი მომხმარებელი უკვე არსებობს";return}
+  if(u==="admin"||u==="ucha"||users[u]){$("umsg").textContent="ასეთი მომხმარებელი უკვე არსებობს";return}
   if(p.length<4){$("umsg").textContent="პაროლი მინიმუმ 4 სიმბოლო";return}
   $("umsg").textContent="";
   D.doc("users/"+u).set({name:$("nn").value.trim()||u,pin:hash(p+":"+u),perms:JSON.parse(JSON.stringify(newPerms)),created:Date.now()}).then(function(){$("nu").value=$("nn").value=$("np").value=""}).catch(err);
