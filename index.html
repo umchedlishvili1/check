@@ -78,7 +78,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <label>პაროლი (PIN)</label><input id="pw" type="password" autocomplete="current-password">
   <div class="msg" id="lmsg"></div>
   <button class="p" id="lbtn" style="width:100%">შესვლა</button>
-  <div style="text-align:right;margin-top:10px"><button class="sm" id="th0">🌓 თემა</button></div>
+  <div id="rstW" class="hide"><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0 4px"><h2>ადმინის პაროლის აღდგენა</h2>
+    <label>აღდგენის კოდი (თუ არ გაქვთ და პირველად აღადგენთ — დატოვეთ ცარიელი)</label><input id="rcode" autocapitalize="characters">
+    <label>ახალი პაროლი</label><input id="rnew" type="password"><div class="msg" id="rmsg"></div>
+    <button class="p" id="rbtn" style="width:100%">პაროლის შეცვლა</button></div>
+  <div style="display:flex;justify-content:space-between;margin-top:10px"><button class="sm" id="rst">🔑 ადმინის პაროლის აღდგენა</button><button class="sm" id="th0">🌓 თემა</button></div>
 </div>
 
 <div id="app" class="hide">
@@ -144,6 +148,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   </div>
 
   <div id="v_adm" class="hide">
+    <div class="card"><h2>🔑 ადმინის პაროლი</h2><input id="apw" type="password" placeholder="ახალი პაროლი (მინ. 4 სიმბოლო)"><div class="msg" id="amsg"></div>
+      <div class="row"><button id="apb">პაროლის შეცვლა</button><button id="arc">ახალი აღდგენის კოდი</button></div></div>
     <div class="card">
       <h2>ახალი მომხმარებელი</h2>
       <label>მომხმარებლის სახელი (ინტერვალის გარეშე)</label><input id="nu" autocapitalize="none">
@@ -283,7 +289,11 @@ async function init(){
 $("lbtn").onclick=function(){
   var u=$("u").value.trim().toLowerCase(),p=$("pw").value;
   if(!u||!p){$("lmsg").textContent="შეიყვანეთ მომხმარებელი და პაროლი";return}
-  if(u==="admin"){D.doc("config/admin").get().then(function(s){var go=function(){try{localStorage.setItem("inv_last",u)}catch(e){}start({u:"admin",admin:true,perms:{}})};if(!s.exists){D.doc("config/admin").set({pin:hash(p+":admin")}).then(go);return}if(s.data().pin!==hash(p+":admin")){$("lmsg").textContent="არასწორი პაროლი";return}go()});return}
+  if(u==="admin"){D.doc("config/admin").get().then(function(s){var go=function(rc){try{localStorage.setItem("inv_last",u)}catch(e){}if(rc)alert("⚠️ აღდგენის კოდი — შეინახეთ!\n\n"+rc+"\n\nმისი საშუალებით შეძლებთ ადმინის პაროლის განულებას.");start({u:"admin",admin:true,perms:{}})};
+    if(!s.exists){var rc=genRC();D.doc("config/admin").set({pin:hash(p+":admin"),rc:hash(rc+":rc")}).then(function(){go(rc)});return}
+    if(s.data().pin!==hash(p+":admin")){$("lmsg").textContent="არასწორი პაროლი";return}
+    if(!s.data().rc){var r2=genRC();D.doc("config/admin").update({rc:hash(r2+":rc")}).then(function(){go(r2)});return}
+    go()});return}
   D.doc("users/"+u).get().then(function(s){
     var d=s.exists&&s.data();
     if(!d||d.pin!==hash(p+":"+u)){$("lmsg").textContent="არასწორი მომხმარებელი ან პაროლი";return}
@@ -511,6 +521,19 @@ function exportXlsx(all){
 }
 $("xb").onclick=function(){exportXlsx(false)};
 $("xa").onclick=function(){exportXlsx(true)};
+function genRC(){var c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",o="";for(var i=0;i<8;i++)o+=c[Math.floor(Math.random()*c.length)];return o}
+$("rst").onclick=function(){$("rstW").classList.toggle("hide")};
+$("rbtn").onclick=function(){
+  var c=$("rcode").value.trim().toUpperCase(),n=$("rnew").value;
+  if(n.length<4){$("rmsg").textContent="პაროლი მინიმუმ 4 სიმბოლო";return}
+  D.doc("config/admin").get().then(function(s){var d=s.exists&&s.data();
+    if(d&&d.rc&&d.rc!==hash(c+":rc")){$("rmsg").textContent="აღდგენის კოდი არასწორია";return}
+    var rc=genRC();
+    return D.doc("config/admin").set({pin:hash(n+":admin"),rc:hash(rc+":rc")}).then(function(){alert("პაროლი შეიცვალა.\n\nახალი აღდგენის კოდი (შეინახეთ!): "+rc);location.reload()})}).catch(err);
+};
+$("apb").onclick=function(){var n=$("apw").value;if(n.length<4){$("amsg").textContent="მინიმუმ 4 სიმბოლო";return}
+  D.doc("config/admin").update({pin:hash(n+":admin")}).then(function(){$("apw").value="";$("amsg").textContent="";alert("ადმინის პაროლი შეიცვალა")}).catch(err)};
+$("arc").onclick=function(){var rc=genRC();D.doc("config/admin").update({rc:hash(rc+":rc")}).then(function(){alert("ახალი აღდგენის კოდი (შეინახეთ!):\n\n"+rc)}).catch(err)};
 fillCats();init();
 </script>
 </body>
