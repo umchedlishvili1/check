@@ -110,10 +110,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
           <button class="sm" id="bchg" style="flex:0 0 auto">შეცვლა</button>
         </div>
         <div id="ownW" class="hide"><label>ფაილი (ვინ შეავსო)</label><select id="own"></select></div>
-        <details style="margin-top:6px"><summary>📝 აღწერა და კომენტარი</summary>
-          <label>ფილიალის აღწერა</label><textarea id="bdesc"></textarea>
-          <label>ფილიალის კომენტარი</label><textarea id="bcom"></textarea>
-        </details>
+        <div id="descW" style="margin-top:12px;border:1px solid var(--bd);border-radius:14px;padding:10px 12px 12px;background:var(--soft)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📝 ფილიალის აღწერა</b><span class="ok" id="dsave" style="font-size:13px;font-weight:600"></span></div>
+          <textarea id="bdesc" placeholder="მოკლედ აღწერეთ ფილიალი: რა ტექნიკაა, რა პრობლემებია, რა უნდა გაკეთდეს…" style="margin-top:8px"></textarea>
+          <label>კომენტარი <span class="mut">(არასავალდებულო)</span></label><textarea id="bcom" placeholder="დამატებითი შენიშვნა" style="min-height:56px"></textarea>
+          <div class="mut" id="dhint" style="font-size:13px;margin-top:6px"></div>
+        </div>
       </div>
     </div>
 
@@ -145,6 +147,26 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
       <div class="row"><div><input id="pnew" placeholder="ახალი პროვაიდერი"></div><div style="flex:0 0 auto"><button id="padd">+ დამატება</button></div></div>
     </div>
     <p class="mut" style="font-size:12px">კატეგორიის ან ტიპის წაშლა უკვე შევსებულ ჩანაწერებს არ შლის.</p>
+  </div>
+
+  <div id="v_exp" class="hide">
+    <div class="card">
+      <h2 style="margin-top:0">📊 Excel ექსპორტი</h2>
+      <p class="mut" style="margin:0 0 10px;font-size:14px">აირჩიეთ თანამშრომლები. თითო ფილიალი ცალკე გვერდად გადავა: ზემოთ ფილიალის აღწერა და თანამშრომლის სახელი, ქვემოთ მის მიერ შევსებული ყველა ნივთი.</p>
+      <input id="xq" placeholder="🔍 თანამშრომლის ძიება…" autocomplete="off">
+      <div class="row" style="margin:10px 0 2px"><button class="sm" id="xall">ყველას არჩევა</button><button class="sm" id="xnone">გასუფთავება</button></div>
+      <div id="xlist"></div>
+      <p class="mut" id="xempty">თანამშრომლები ჯერ არ არის.</p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">პარამეტრები</h2>
+      <label class="chk" style="margin:8px 0;color:var(--tx)"><input type="checkbox" id="xsumC" checked> შეჯამების გვერდი (ყველა ფილიალი და აღწერა ერთ ცხრილში)</label>
+      <label class="chk" style="margin:8px 0;color:var(--tx)"><input type="checkbox" id="xemptyC"> ფილიალები ნივთებისა და აღწერის გარეშეც</label>
+      <label>ფაილის სახე</label><div class="seg" id="xmode"></div>
+      <div id="xsum" style="margin:14px 0 8px;font-weight:600"></div>
+      <button class="p" id="xgo" style="width:100%">⬇ Excel-ის ჩამოტვირთვა</button>
+      <div class="msg" id="xmsg"></div><div class="ok" id="xok" style="font-size:14px;font-weight:600"></div>
+    </div>
   </div>
 
   <div id="v_adm" class="hide">
@@ -319,10 +341,10 @@ function start(m){
   renderAll();resetForm();
 }
 function renderAll(){renderNav();fillCats();renderBr();renderCur();renderCats();renderAdm()}
-function showView(v){view=v;["inv","cats","adm"].forEach(function(k){$("v_"+k).classList.toggle("hide",k!==view)});$("fab").classList.toggle("hide",!(view==="inv"&&cur&&can("add")));renderNav()}
+function showView(v){view=v;["inv","cats","exp","adm"].forEach(function(k){$("v_"+k).classList.toggle("hide",k!==view)});$("fab").classList.toggle("hide",!(view==="inv"&&cur&&can("add")));renderNav();if(view==="exp")renderExp()}
 function renderNav(){
   var n=$("nav");n.textContent="";if(!ME)return;
-  var v=[["inv","ინვენტარი"]];if(can("cats"))v.push(["cats","კატეგორიები"]);if(ME.admin)v.push(["adm","ადმინ პანელი"]);
+  var v=[["inv","ინვენტარი"]];if(can("cats"))v.push(["cats","კატეგორიები"]);if(ME.admin){v.push(["exp","📊 Excel ექსპორტი"]);v.push(["adm","ადმინ პანელი"])}
   if(v.length<2)return;
   v.forEach(function(x){var b=el("button",x[1],view===x[0]?"on":"");b.onclick=function(){showView(x[0])};n.appendChild(b)});
 }
@@ -368,11 +390,16 @@ function renderCur(){
   var f=curFile();$("bname").textContent=b.n;$("bresp").textContent=b.r?"პასუხისმგებელი: "+b.r:(b.c?"ფილიალი დახურულია":"");
   if(document.activeElement!==$("bdesc"))$("bdesc").value=f.desc||"";
   if(document.activeElement!==$("bcom"))$("bcom").value=f.comment||"";
-  $("bdesc").disabled=$("bcom").disabled=!can("desc");
+  $("bdesc").disabled=$("bcom").disabled=!can("desc");descHint();
   $("bdet").classList.toggle("hide",picking);renderItems();
 }
-$("bdesc").onchange=function(){var f=curFile();f.desc=this.value;put(f)};
-$("bcom").onchange=function(){var f=curFile();f.comment=this.value;put(f)};
+function descHint(){var h=$("dhint"),ok=can("desc"),e=!$("bdesc").value.trim();
+  h.textContent=!ok?"აღწერის დამატების უფლება არ გაქვთ — მიმართეთ ადმინს.":(e?"აღწერა ჯერ არ არის დამატებული. Excel-ში ის ფილიალის გვერდის თავში გამოჩნდება.":"")}
+var dTm=null,dTm2=null;
+function saveDesc(){clearTimeout(dTm);if(!can("desc")||!cur)return;var f=curFile();f.desc=$("bdesc").value;f.comment=$("bcom").value;put(f);
+  var s=$("dsave");s.textContent="✓ შენახულია";clearTimeout(dTm2);dTm2=setTimeout(function(){s.textContent=""},2000);descHint()}
+$("bdesc").oninput=$("bcom").oninput=function(){$("dsave").textContent="…";clearTimeout(dTm);dTm=setTimeout(saveDesc,800);descHint()};
+$("bdesc").onchange=$("bcom").onchange=saveDesc;
 
 /* ---------- form ---------- */
 function catObj(){return CATS().filter(function(x){return x.n===selCat})[0]}
@@ -522,7 +549,7 @@ $("ucreate").onclick=function(){
   D.doc("users/"+u).set({name:$("nn").value.trim()||u,pin:hash(p+":"+u),perms:JSON.parse(JSON.stringify(newPerms)),brs:newBrs.slice(),created:Date.now()}).then(function(){$("nu").value=$("nn").value=$("np").value="";newBrs=[];drawNewBrs()}).catch(err);
 };
 function renderAdm(){
-  if(!ME||!ME.admin)return;
+  if(!ME||!ME.admin)return;renderExp();
   var l=$("ulist");l.textContent="";var ks=Object.keys(users).sort();$("uempty").classList.toggle("hide",ks.length>0);
   ks.forEach(function(k){
     var u=users[k],box=el("div");box.style.cssText="border-top:1px solid var(--bd);padding:10px 0";
@@ -553,25 +580,112 @@ function renderAdm(){
 }
 
 /* ---------- excel ---------- */
+function xFn(t){return String(t).replace(/[^\w\u10A0-\u10FF-]+/g,"_").replace(/^_+|_+$/g,"")}
+function xHas(f){return(f.items||[]).length>0||!!(f.desc||"").trim()||!!(f.comment||"").trim()}
+function xSort(list){return list.slice().sort(function(a,b){var c=uname(a.user).localeCompare(uname(b.user),"ka");if(c)return c;
+  var x=(brOf(a.bk)||{n:a.bn||""}).n,y=(brOf(b.bk)||{n:b.bn||""}).n;return x.localeCompare(y,"ka",{numeric:true})})}
+function xWrap(t,w){var out=[];String(t||"").split(/\r?\n/).forEach(function(p){p=p.trim();if(!p)return;var ln="";
+  p.split(/\s+/).forEach(function(wd){while(wd.length>w){if(ln){out.push(ln);ln=""}out.push(wd.slice(0,w));wd=wd.slice(w)}
+    if(!ln)ln=wd;else if((ln+" "+wd).length<=w)ln+=" "+wd;else{out.push(ln);ln=wd}});if(ln)out.push(ln)});return out}
+function shName(base,used,suf){var n=String(base||"ფილიალი").replace(/[\\\/?*\[\]:]/g,"").trim()||"ფილიალი",c=n.slice(0,31),i=2;
+  if(used[c.toLowerCase()]&&suf)c=n.slice(0,Math.max(1,31-suf.length))+suf;
+  while(used[c.toLowerCase()]){var t=" ("+i+")";c=n.slice(0,31-t.length)+t;i++}used[c.toLowerCase()]=1;return c}
+function buildWb(list,o){
+  var wb=XLSX.utils.book_new(),used={},today=new Date().toLocaleDateString("ka"),sheets=[],names=[],tot=0;
+  var sumName=o.summary?shName("შეჯამება",used):null;
+  list.forEach(function(f){
+    var b=brOf(f.bk)||{n:f.bn||f.bk,r:""},emp=uname(f.user);if(names.indexOf(emp)<0)names.push(emp);
+    var items=(f.items||[]).slice().sort(function(a,c){return(String(PRW[a.pr||"norm"])+a.cat+a.type).localeCompare(String(PRW[c.pr||"norm"])+c.cat+c.type,"ka")});
+    tot+=items.length;
+    var sn=shName(b.n,used," · "+emp.split(" ")[0]);
+    var A=[["ფილიალი",b.n],["თანამშრომელი",emp],["პასუხისმგებელი",b.r||"—"]];
+    var d=xWrap(f.desc,105);A.push(["აღწერა",d[0]||"—"]);d.slice(1).forEach(function(x){A.push(["",x])});
+    var c=xWrap(f.comment,105);A.push(["კომენტარი",c[0]||"—"]);c.slice(1).forEach(function(x){A.push(["",x])});
+    A.push(["ნივთების რაოდენობა",items.length]);if(f.updated)A.push(["ბოლო ცვლილება",new Date(f.updated).toLocaleString("ka")]);
+    A.push([]);var hr=A.length;
+    A.push(["№","კატეგორია","ტიპი","მოდელი / დასახელება","ინვენტარის №","სერიული № / ტარიფი","მდგომარეობა","პრიორიტეტი","ფოტო (რაოდ.)","კომენტარი"]);
+    items.forEach(function(i,n){A.push([n+1,i.cat,i.type,i.name,i.inv,i.sn,stL(i.st)[1],prL(i.pr)[1],(i.ph||[]).length,i.cm])});
+    if(!items.length)A.push(["","ნივთები ჯერ არ არის შევსებული"]);
+    var ws=XLSX.utils.aoa_to_sheet(A);
+    ws["!cols"]=[{wch:20},{wch:18},{wch:24},{wch:30},{wch:16},{wch:20},{wch:18},{wch:14},{wch:12},{wch:34}];
+    if(items.length)ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:hr,c:0},e:{r:hr+items.length,c:9}})};
+    sheets.push({sn:sn,ws:ws,f:f,b:b,emp:emp,n:items.length});
+  });
+  if(o.summary){
+    var S=[["ფილიალების ინვენტარი — Excel ექსპორტი"],["თარიღი: "+today],["თანამშრომლები: "+names.join(", ")],["სულ: "+list.length+" ფილიალი · "+tot+" ნივთი"],[],
+      ["თანამშრომელი","ფილიალი","პასუხისმგებელი","ნივთები","ბოლო ცვლილება","აღწერა","კომენტარი"]];
+    sheets.forEach(function(x){S.push([x.emp,x.b.n,x.b.r||"",x.n,x.f.updated?new Date(x.f.updated).toLocaleString("ka"):"",(x.f.desc||"").replace(/\s*\r?\n\s*/g," ⏎ "),(x.f.comment||"").replace(/\s*\r?\n\s*/g," ⏎ ")])});
+    var sw=XLSX.utils.aoa_to_sheet(S);
+    sw["!cols"]=[{wch:24},{wch:40},{wch:22},{wch:9},{wch:20},{wch:80},{wch:50}];
+    sw["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:5,c:0},e:{r:5+Math.max(sheets.length,1),c:6}})};
+    sheets.forEach(function(x,i){var a=sw[XLSX.utils.encode_cell({r:6+i,c:1})];if(a)a.l={Target:"#'"+x.sn.replace(/'/g,"''")+"'!A1",Tooltip:"გვერდზე გადასვლა"}});
+    XLSX.utils.book_append_sheet(wb,sw,sumName);
+  }
+  sheets.forEach(function(x){XLSX.utils.book_append_sheet(wb,x.ws,x.sn)});
+  wb.Props={Title:"ფილიალების ინვენტარი",Author:"ფილიალების ინვენტარი"};
+  return wb}
+function xSave(wb,nm){var out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  return claude.use("downloads").then(function(dl){
+    if(!dl){alert("ამ რეჟიმში ჩამოტვირთვა მიუწვდომელია");return false}
+    return dl.save({filename:nm,data:out}).then(function(){return true}).catch(function(e){if(!e||e.code!=="declined")alert("ვერ ჩამოიტვირთა: "+((e&&e.message)||""));return false})})}
+function today10(){return new Date().toISOString().slice(0,10)}
 function exportXlsx(all){
   if(!can("xls"))return;
-  var ids=all?Object.keys(files):[fid()];
-  var rowsX=[["ფილიალი","პასუხისმგებელი","შემვსები","კატეგორია","ტიპი","მოდელი / დასახელება","ინვენტარის №","სერიული № / ტარიფი","მდგომარეობა","პრიორიტეტი","ფოტო (რაოდ.)","კომენტარი"]];
-  var brX=[["ფილიალი","პასუხისმგებელი","შემვსები","აღწერა","კომენტარი","ნივთების რაოდ."]];
-  ids.forEach(function(id){var f=files[id];if(!f&&!all)f=curFile();if(!f)return;var b=brOf(f.bk)||{n:f.bn,r:""};
-    brX.push([b.n,b.r,uname(f.user),f.desc,f.comment,(f.items||[]).length]);
-    (f.items||[]).slice().sort(function(a,c){return (String(PRW[a.pr||"norm"])+a.cat+a.type).localeCompare(String(PRW[c.pr||"norm"])+c.cat+c.type,"ka")}).forEach(function(i){rowsX.push([b.n,b.r,uname(f.user),i.cat,i.type,i.name,i.inv,i.sn,stL(i.st)[1],prL(i.pr)[1],(i.ph||[]).length,i.cm])})});
-  var wb=XLSX.utils.book_new();
-  var w1=XLSX.utils.aoa_to_sheet(rowsX);w1["!cols"]=[{wch:24},{wch:20},{wch:16},{wch:18},{wch:26},{wch:26},{wch:16},{wch:18},{wch:20},{wch:16},{wch:10},{wch:36}];
-  var w2=XLSX.utils.aoa_to_sheet(brX);w2["!cols"]=[{wch:24},{wch:20},{wch:16},{wch:40},{wch:40},{wch:14}];
-  XLSX.utils.book_append_sheet(wb,w1,"ინვენტარი");XLSX.utils.book_append_sheet(wb,w2,"ფილიალები");
-  var out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
-  var b0=brOf(cur),nm="inventory_"+(all?"all":((b0?b0.n:"file").replace(/[^\w\u10A0-\u10FF-]+/g,"_")))+"_"+new Date().toISOString().slice(0,10)+".xlsx";
-  claude.use("downloads").then(function(dl){
-    if(!dl){alert("ამ რეჟიმში ჩამოტვირთვა მიუწვდომელია");return}
-    return dl.save({filename:nm,data:out}).catch(function(e){if(!e||e.code!=="declined")alert("ვერ ჩამოიტვირთა: "+((e&&e.message)||""))});
-  });
+  var list=all?Object.keys(files).map(function(id){return files[id]}):[files[fid()]||curFile()];
+  var b0=brOf(cur);
+  xSave(buildWb(xSort(list),{summary:all}),"ინვენტარი_"+(all?"ყველა":xFn(b0?b0.n:"ფილიალი"))+"_"+today10()+".xlsx");
 }
+
+/* ---------- export section (admin) ---------- */
+var xSel={},xOpt={summary:true,empty:false,mode:"one"};
+function xEmps(){var m={};Object.keys(files).forEach(function(id){var f=files[id];(m[f.user]=m[f.user]||[]).push(f)});
+  Object.keys(users).forEach(function(k){if(!m[k])m[k]=[]});
+  return Object.keys(m).map(function(u){var fs=m[u];return{u:u,name:uname(u),fs:fs,items:fs.reduce(function(a,f){return a+(f.items||[]).length},0),
+    upd:fs.reduce(function(a,f){return Math.max(a,f.updated||0)},0)}}).sort(function(a,b){return a.name.localeCompare(b.name,"ka")})}
+function xListFor(u){return xSort(Object.keys(files).map(function(id){return files[id]}).filter(function(f){return f.user===u&&(xOpt.empty||xHas(f))}))}
+function renderXSum(){
+  var us=Object.keys(xSel).filter(function(u){return xSel[u]}),nb=0,ni=0;
+  us.forEach(function(u){xListFor(u).forEach(function(f){nb++;ni+=(f.items||[]).length})});
+  $("xsum").textContent=us.length?"არჩეულია: "+us.length+" თანამშრომელი · "+nb+" ფილიალი · "+ni+" ნივთი":"თანამშრომელი ჯერ არ არის არჩეული";
+  $("xgo").disabled=!us.length;$("xmsg").textContent="";$("xok").textContent=""}
+function renderExp(){
+  if(!ME||!ME.admin)return;
+  var q=$("xq").value.trim().toLowerCase(),host=$("xlist"),es=xEmps();host.textContent="";
+  $("xempty").classList.toggle("hide",es.length>0);
+  es.forEach(function(e){
+    if(q&&(e.name+" "+e.u).toLowerCase().indexOf(q)<0)return;
+    var l=el("label","","chk");l.style.cssText="padding:10px 2px;border-bottom:1px solid var(--bd);align-items:flex-start;color:var(--tx)"+(e.fs.length?"":";opacity:.55");
+    var c=el("input");c.type="checkbox";c.checked=!!xSel[e.u]&&e.fs.length>0;c.disabled=!e.fs.length;c.style.marginTop="2px";
+    c.onchange=function(){xSel[e.u]=c.checked;renderXSum()};
+    var d=el("div");d.style.cssText="flex:1;min-width:0";var t=el("div");t.appendChild(el("b",e.name));t.appendChild(el("small","  ("+e.u+")","mut"));d.appendChild(t);
+    var m=el("div",e.fs.length?e.fs.length+" ფილიალი · "+e.items+" ნივთი"+(e.upd?" · "+new Date(e.upd).toLocaleDateString("ka"):""):"ჯერ არაფერი შეუვსია","mut");m.style.fontSize="13px";d.appendChild(m);
+    if(e.fs.length){var nm=xSort(e.fs).map(function(f){return(brOf(f.bk)||{n:f.bn||""}).n.replace(/\s*\(.*$/,"")}),sh=nm.slice(0,5).join(", ")+(nm.length>5?" … +"+(nm.length-5):"");
+      var b=el("div",sh,"mut");b.style.cssText="font-size:12px;margin-top:2px";d.appendChild(b)}
+    l.appendChild(c);l.appendChild(d);host.appendChild(l)});
+  renderXSum()}
+$("xq").oninput=renderExp;
+$("xall").onclick=function(){var q=$("xq").value.trim().toLowerCase();xEmps().forEach(function(e){if(e.fs.length&&(!q||(e.name+" "+e.u).toLowerCase().indexOf(q)>=0))xSel[e.u]=true});renderExp()};
+$("xnone").onclick=function(){xSel={};renderExp()};
+$("xsumC").onchange=function(){xOpt.summary=this.checked};
+$("xemptyC").onchange=function(){xOpt.empty=this.checked;renderXSum()};
+seg($("xmode"),[["one","ერთი ფაილი","ac"],["many","თითო თანამშრომელზე ცალკე","ac"]],function(){return xOpt.mode},function(v){xOpt.mode=v});
+$("xgo").onclick=async function(){
+  var us=Object.keys(xSel).filter(function(u){return xSel[u]}),btn=this;$("xmsg").textContent="";$("xok").textContent="";
+  if(!us.length){$("xmsg").textContent="აირჩიეთ მინიმუმ ერთი თანამშრომელი";return}
+  var d=today10(),ok=false;btn.disabled=true;
+  try{
+    if(xOpt.mode==="many"){
+      for(var i=0;i<us.length;i++){var l=xListFor(us[i]);if(!l.length)continue;
+        ok=(await xSave(buildWb(l,{summary:xOpt.summary}),"ინვენტარი_"+xFn(uname(us[i]))+"_"+d+".xlsx"))||ok;
+        await new Promise(function(r){setTimeout(r,400)})}
+    }else{
+      var all=[];us.forEach(function(u){all=all.concat(xListFor(u))});all=xSort(all);
+      if(!all.length){$("xmsg").textContent="არჩეულ თანამშრომლებს ჩასაწერი ფილიალები არ აქვთ";btn.disabled=false;return}
+      ok=await xSave(buildWb(all,{summary:xOpt.summary}),"ინვენტარი_"+(us.length===1?xFn(uname(us[0])):us.length+"_თანამშრომელი")+"_"+d+".xlsx");
+    }
+  }catch(e){$("xmsg").textContent="შეცდომა: "+((e&&e.message)||e)}
+  btn.disabled=false;if(ok)$("xok").textContent="✓ ფაილი მზადაა"+(xOpt.mode==="many"&&us.length>1?" (ბრაუზერმა შეიძლება რამდენიმე ჩამოტვირთვის დადასტურება მოგთხოვოთ)":"");
+};
 $("xb").onclick=function(){exportXlsx(false)};
 $("xa").onclick=function(){exportXlsx(true)};
 function genRC(){var c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",o="";for(var i=0;i<8;i++)o+=c[Math.floor(Math.random()*c.length)];return o}
