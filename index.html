@@ -177,6 +177,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
     </div>
   </div>
 
+  <div id="v_files" class="hide">
+    <div class="card">
+      <h2 id="fhead" style="margin-top:0">📁 ჩემი ფაილები</h2>
+      <div class="mut" id="fsum" style="font-size:14px;margin-bottom:8px"></div>
+      <input id="fq" placeholder="🔍 ძიება: ფილიალი ან თანამშრომელი…" autocomplete="off" style="margin-bottom:10px">
+      <div id="fl2"></div>
+      <p class="mut" id="fe2">ჯერ არცერთი ფაილი არ არის შექმნილი. აირჩიეთ ფილიალი და დაამატეთ ნივთი ან აღწერა.</p>
+    </div>
+  </div>
+
   <div id="v_cats" class="hide">
     <div class="card">
       <h2>კატეგორიები და ტიპები</h2>
@@ -403,17 +413,18 @@ function start(m){
   D.doc("config/main").onSnapshot(function(s){cfg=s.exists?s.data():null;renderAll()});
   D.collection("custom").onSnapshot(function(q){custom=q.docs.map(function(d){return{id:d.id,name:d.data().name,by:d.data().by}});renderBr();renderCur()});
   var fq=m.admin?D.collection("files"):D.collection("files").where("user","==",m.u);
-  fq.onSnapshot(function(q){files={};q.docs.forEach(function(d){files[d.id]=d.data()});renderBr();renderCur();renderAdm()},function(e){err(e)});
+  fq.onSnapshot(function(q){files={};q.docs.forEach(function(d){files[d.id]=d.data()});renderBr();renderCur();renderAdm();renderFiles()},function(e){err(e)});
   if(m.admin)D.collection("users").onSnapshot(function(q){users={};q.docs.forEach(function(d){users[d.id]=d.data()});renderAdm();renderOwn()});
   else{D.doc("users/"+m.u).onSnapshot(function(s){if(s.exists){ME.perms=s.data().perms||{};ME.brs=s.data().brs;if(cur&&!brOf(cur)){cur=null;picking=true}renderAll()}})}
   renderAll();resetForm();
 }
-function renderAll(){renderNav();fillCats();renderBr();renderCur();renderCats();renderAdm()}
-function showView(v){view=v;["inv","cats","exp","adm"].forEach(function(k){$("v_"+k).classList.toggle("hide",k!==view)});$("fab").classList.toggle("hide",!(view==="inv"&&cur&&can("add")));renderNav();if(view==="exp")renderExp()}
+function renderAll(){renderNav();fillCats();renderBr();renderCur();renderCats();renderAdm();renderFiles()}
+function showView(v){view=v;["inv","files","cats","exp","adm"].forEach(function(k){$("v_"+k).classList.toggle("hide",k!==view)});$("fab").classList.toggle("hide",!(view==="inv"&&cur&&can("add")));renderNav();if(view==="exp")renderExp();if(view==="files")renderFiles()}
 function renderNav(){
-  var n=$("nav");n.textContent="";if(!ME)return;
-  var v=[["inv","ინვენტარი"]];if(can("cats"))v.push(["cats","კატეგორიები"]);if(ME.admin){v.push(["exp","📊 Excel ექსპორტი"]);v.push(["adm","ადმინ პანელი"])}
-  if(v.length<2)return;
+  var n=$("nav");if(!ME){n.textContent="";return}
+  var v=[["inv","ინვენტარი"],["files",ME.admin?"📁 ყველა ფაილი":"📁 ჩემი ფაილები"]];if(can("cats"))v.push(["cats","კატეგორიები"]);if(ME.admin){v.push(["exp","📊 Excel ექსპორტი"]);v.push(["adm","ადმინ პანელი"])}
+  if(v.length<2){n.textContent="";return}
+  var sig=v.map(function(x){return x[0]+x[1]}).join("|")+"#"+view;if(n.dataset.sig===sig)return;n.dataset.sig=sig;n.textContent="";
   v.forEach(function(x){var b=el("button",x[1],view===x[0]?"on":"");b.onclick=function(){showView(x[0])};n.appendChild(b)});
 }
 
@@ -661,10 +672,32 @@ function renderAdm(){
   });
   var fl=$("flist");fl.textContent="";var ids=Object.keys(files).sort(function(a,b){return (files[b].updated||0)-(files[a].updated||0)});
   $("fempty").classList.toggle("hide",ids.length>0);
-  ids.forEach(function(id){var f=files[id],c=el("div","","it pr-norm");c.appendChild(el("div",f.bn||f.bk,"t"));
-    c.appendChild(el("div",uname(f.user)+" · "+(f.items||[]).length+" ნივთი"+(f.updated?" · "+new Date(f.updated).toLocaleString("ka"):""),"m"));
-    var a=el("div","","acts"),b=el("button","გახსნა","sm");b.onclick=function(){cur=f.bk;owner=f.user;picking=false;resetForm();renderBr();renderCur();showView("inv");window.scrollTo(0,0)};a.appendChild(b);c.appendChild(a);fl.appendChild(c)});
+  ids.forEach(function(id){fl.appendChild(fileCard(id))});
 }
+
+/* ---------- files (my files / all files) ---------- */
+function fileCard(id){
+  var f=files[id],b=brOf(f.bk),c=el("div","","it pr-norm"),n=(f.items||[]).length;
+  c.appendChild(el("div",b?b.n:(f.bn||f.bk),"t"));
+  c.appendChild(el("div",(ME.admin?uname(f.user)+" · ":"")+n+" ნივთი"+((f.desc||"").trim()?" · აღწერით":"")+(f.updated?" · "+new Date(f.updated).toLocaleString("ka"):""),"m"));
+  var a=el("div","","acts"),o=el("button","✎ გახსნა / რედაქტირება","sm p");
+  o.onclick=function(){cur=f.bk;owner=f.user;picking=false;tab="ყველა";resetForm();renderBr();renderOwn();renderCur();showView("inv");window.scrollTo(0,0)};a.appendChild(o);
+  if(can("del")){var d=el("button","🗑 წაშლა","sm d");d.onclick=function(){if(d.dataset.s){delFile(id)}else{d.dataset.s=1;d.textContent="დაადასტურეთ";setTimeout(function(){d.dataset.s="";d.textContent="🗑 წაშლა"},3000)}};a.appendChild(d)}
+  c.appendChild(a);return c}
+function delFile(id){var f=files[id];if(!f||!can("del"))return;
+  D.doc("files/"+id).delete().then(function(){
+    (f.items||[]).forEach(function(i){(i.ph||[]).forEach(function(ph){D.doc("photos/"+ph).delete().catch(function(){})})});
+    delete files[id];renderBr();renderCur();renderFiles();renderAdm();toast("✓ ფაილი წაიშალა")}).catch(err)}
+function renderFiles(){
+  if(!ME)return;var host=$("fl2");host.textContent="";
+  $("fhead").textContent=ME.admin?"📁 ყველა ფაილი":"📁 ჩემი ფაილები";
+  var q=$("fq").value.trim().toLowerCase(),ids=Object.keys(files).sort(function(a,b){return(files[b].updated||0)-(files[a].updated||0)}),br={},ni=0;
+  ids.forEach(function(id){br[files[id].bk]=1;ni+=(files[id].items||[]).length});
+  $("fsum").textContent=ids.length?"შემოვლილია "+Object.keys(br).length+" ფილიალი · "+ids.length+" ფაილი · "+ni+" ნივთი":"";
+  ids.forEach(function(id){var f=files[id],b=brOf(f.bk);
+    if(q&&((b?b.n:(f.bn||""))+" "+uname(f.user)).toLowerCase().indexOf(q)<0)return;host.appendChild(fileCard(id))});
+  $("fe2").classList.toggle("hide",ids.length>0)}
+$("fq").oninput=renderFiles;
 
 /* ---------- excel ---------- */
 function xFn(t){return String(t).replace(/[^\w\u10A0-\u10FF-]+/g,"_").replace(/^_+|_+$/g,"")}
