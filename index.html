@@ -156,6 +156,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
       <label>სახელი, გვარი (არასავალდებულო)</label><input id="nn">
       <label>პაროლი (PIN)</label><input id="np">
       <label>უფლებები</label><div id="nperms"></div>
+      <label>ფილიალები (რომელს იხილავს)</label><div id="nbrs"></div>
       <div class="msg" id="umsg"></div>
       <button class="p" id="ucreate" style="width:100%">მომხმარებლის შექმნა</button>
     </div>
@@ -298,7 +299,7 @@ $("lbtn").onclick=function(){
     var d=s.exists&&s.data();
     if(!d||d.pin!==hash(p+":"+u)){$("lmsg").textContent="არასწორი მომხმარებელი ან პაროლი";return}
     try{localStorage.setItem("inv_last",u)}catch(e){}
-    start({u:u,admin:false,perms:d.perms||{}});
+    start({u:u,admin:false,perms:d.perms||{},brs:d.brs});
   }).catch(function(e){$("lmsg").textContent="ვერ მოხერხდა: "+((e&&e.message)||"")});
 };
 $("pw").onkeydown=function(e){if(e.key==="Enter")$("lbtn").click()};
@@ -310,11 +311,11 @@ function start(m){
   $("who").textContent=m.admin?"ადმინი":m.u;
   $("baddW").classList.toggle("hide",!can("add"));
   D.doc("config/main").onSnapshot(function(s){cfg=s.exists?s.data():null;renderAll()});
-  D.collection("custom").onSnapshot(function(q){custom=q.docs.map(function(d){return{id:d.id,name:d.data().name}});renderBr();renderCur()});
+  D.collection("custom").onSnapshot(function(q){custom=q.docs.map(function(d){return{id:d.id,name:d.data().name,by:d.data().by}});renderBr();renderCur()});
   var fq=m.admin?D.collection("files"):D.collection("files").where("user","==",m.u);
   fq.onSnapshot(function(q){files={};q.docs.forEach(function(d){files[d.id]=d.data()});renderBr();renderCur();renderAdm()},function(e){err(e)});
   if(m.admin)D.collection("users").onSnapshot(function(q){users={};q.docs.forEach(function(d){users[d.id]=d.data()});renderAdm();renderOwn()});
-  else{D.doc("users/"+m.u).onSnapshot(function(s){if(s.exists){ME.perms=s.data().perms||{};renderAll()}})}
+  else{D.doc("users/"+m.u).onSnapshot(function(s){if(s.exists){ME.perms=s.data().perms||{};ME.brs=s.data().brs;if(cur&&!brOf(cur)){cur=null;picking=true}renderAll()}})}
   renderAll();resetForm();
 }
 function renderAll(){renderNav();fillCats();renderBr();renderCur();renderCats();renderAdm()}
@@ -327,7 +328,9 @@ function renderNav(){
 }
 
 /* ---------- branches ---------- */
-function allBr(){var a=BR.map(function(b,i){return{k:"b"+i,n:b[1],r:b[0],c:b[2]}});custom.forEach(function(c){a.push({k:"c"+c.id,n:c.name,r:"",c:0})});return a}
+function brOk(k){return!ME||ME.admin||!ME.brs||ME.brs.indexOf(k)>=0}
+function allBr(){var a=[];BR.forEach(function(b,i){var k="b"+i;if(brOk(k))a.push({k:k,n:b[1],r:b[0],c:b[2]})});
+  custom.forEach(function(c){if(ME&&!ME.admin&&ME.brs&&c.by!==ME.u)return;a.push({k:"c"+c.id,n:c.name,r:"",c:0})});return a}
 function brOf(k){return allBr().filter(function(b){return b.k===k})[0]}
 function count(k){var n=0;for(var id in files)if(files[id].bk===k)n+=(files[id].items||[]).length;return n}
 function renderBr(){
@@ -341,6 +344,7 @@ function renderBr(){
     o.onclick=function(){cur=b.k;picking=false;tab="ყველა";owner=ME.admin?"admin":ME.u;resetForm();renderBr();renderOwn();renderCur();showView("inv");window.scrollTo(0,0)};
     s.appendChild(o)});
   $("bcnt").textContent=n>80?"ნაჩვენებია 80 / "+n+" — დააზუსტეთ ძიება":n+" ფილიალი";
+  if(!ME.admin&&ME.brs&&!ME.brs.length&&!custom.length)$("bcnt").textContent="ფილიალები ჯერ არ არის მინიჭებული — მიმართეთ ადმინს";
 }
 $("bq").oninput=renderBr;$("bcl").onchange=renderBr;
 $("bchg").onclick=function(){picking=true;renderBr();$("bq").focus()};
@@ -469,15 +473,53 @@ $("padd").onclick=function(){var v=$("pnew").value.trim();if(!v)return;var c=cfg
 function permBoxes(host,cur_,onch){
   PERMS.forEach(function(p){var l=el("label","","chk");l.style.cssText="margin:6px 0;color:var(--tx)";var c=el("input");c.type="checkbox";c.checked=!!cur_[p[0]];c.onchange=function(){cur_[p[0]]=c.checked;if(onch)onch()};l.appendChild(c);l.appendChild(document.createTextNode(p[1]));host.appendChild(l)});
 }
-var newPerms=JSON.parse(JSON.stringify(DPERM));
+/* ---------- branch access picker ---------- */
+function brAllKeys(){return BR.map(function(b,i){return"b"+i})}
+function brByPerson(){var m={};BR.forEach(function(b,i){if(b[0])(m[b[0]]=m[b[0]]||[]).push("b"+i)});return m}
+function brPicker(host,get,set,st){
+  st=st||{q:"",sc:0};
+  var info=el("div","","mut");info.style.margin="6px 0";
+  var chips=el("div");chips.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0";
+  var tools=el("div","","row");
+  var bAll=el("button","ყველა","sm"),bNone=el("button","გასუფთავება","sm");
+  var q=el("input");q.placeholder="ძიება ფილიალში…";q.value=st.q||"";
+  var list=el("div");list.style.cssText="max-height:300px;overflow:auto;border:1px solid var(--bd);border-radius:10px;padding:4px 10px;margin-top:6px";
+  tools.appendChild(bAll);tools.appendChild(bNone);
+  [info,chips,tools,q,list].forEach(function(x){host.appendChild(x)});
+  function cur2(){var o={};get().forEach(function(k){o[k]=1});return o}
+  function commit(o){set(Object.keys(o).sort(function(a,b){return+a.slice(1)-+b.slice(1)}));draw()}
+  function draw(){
+    var o=cur2(),sc=list.scrollTop,n=Object.keys(o).length;
+    info.textContent="არჩეულია "+n+" / "+BR.length;
+    chips.textContent="";var pp=brByPerson();
+    Object.keys(pp).forEach(function(nm){
+      var ks=pp[nm],c=ks.filter(function(k){return o[k]}).length,all=c===ks.length;
+      var b=el("button",nm+" · "+c+"/"+ks.length,"sm");b.style.cssText="flex:0 0 auto;font-size:13px;padding:4px 10px;min-height:32px"+(all?";background:var(--ac);color:#fff;border-color:var(--ac)":"");
+      b.onclick=function(){var x=cur2();ks.forEach(function(k){if(all)delete x[k];else x[k]=1});commit(x)};chips.appendChild(b)});
+    list.textContent="";var qq=q.value.trim().toLowerCase();
+    BR.forEach(function(b,i){var k="b"+i;if(qq&&(b[1]+" "+b[0]).toLowerCase().indexOf(qq)<0)return;
+      var l=el("label","","chk");l.style.cssText="margin:6px 0;color:var(--tx)";var c=el("input");c.type="checkbox";c.checked=!!o[k];
+      c.onchange=function(){var x=cur2();if(c.checked)x[k]=1;else delete x[k];commit(x)};
+      l.appendChild(c);var sp=el("span",b[1]);l.appendChild(sp);if(b[0]){var sm=el("small","  · "+b[0],"mut");l.appendChild(sm)}
+      list.appendChild(l)});
+    list.scrollTop=sc}
+  q.oninput=function(){st.q=q.value;list.scrollTop=0;draw()};
+  list.onscroll=function(){st.sc=list.scrollTop};
+  bAll.onclick=function(){var x={};brAllKeys().forEach(function(k){x[k]=1});commit(x)};
+  bNone.onclick=function(){commit({})};
+  draw();list.scrollTop=st.sc||0;
+  return draw}
+var newPerms=JSON.parse(JSON.stringify(DPERM)),newBrs=[],admOpen={},admSt={};
 permBoxes($("nperms"),newPerms);
+var drawNewBrs=brPicker($("nbrs"),function(){return newBrs},function(a){newBrs=a});
 $("ucreate").onclick=function(){
   var u=$("nu").value.trim().toLowerCase(),p=$("np").value;
   if(!/^[a-z0-9ა-ჰ_.-]+$/.test(u)){$("umsg").textContent="სახელში გამოიყენეთ მხოლოდ ასოები, ციფრები, _ . -";return}
   if(u==="admin"||u==="ucha"||users[u]){$("umsg").textContent="ასეთი მომხმარებელი უკვე არსებობს";return}
   if(p.length<4){$("umsg").textContent="პაროლი მინიმუმ 4 სიმბოლო";return}
+  if(!newBrs.length){$("umsg").textContent="აირჩიეთ მინიმუმ ერთი ფილიალი";return}
   $("umsg").textContent="";
-  D.doc("users/"+u).set({name:$("nn").value.trim()||u,pin:hash(p+":"+u),perms:JSON.parse(JSON.stringify(newPerms)),created:Date.now()}).then(function(){$("nu").value=$("nn").value=$("np").value=""}).catch(err);
+  D.doc("users/"+u).set({name:$("nn").value.trim()||u,pin:hash(p+":"+u),perms:JSON.parse(JSON.stringify(newPerms)),brs:newBrs.slice(),created:Date.now()}).then(function(){$("nu").value=$("nn").value=$("np").value="";newBrs=[];drawNewBrs()}).catch(err);
 };
 function renderAdm(){
   if(!ME||!ME.admin)return;
@@ -485,7 +527,18 @@ function renderAdm(){
   ks.forEach(function(k){
     var u=users[k],box=el("div");box.style.cssText="border-top:1px solid var(--bd);padding:10px 0";
     var h=el("b",u.name+" ");h.appendChild(el("span","("+k+")","mut"));box.appendChild(h);
+    var nr=el("div","","row");nr.style.margin="6px 0";var nin=el("input");nin.placeholder="სახელი, გვარი";nin.value=u.name||"";
+    var nbt=el("button","სახელის შენახვა");nbt.style.flex="0 0 auto";
+    nbt.onclick=function(){var v=nin.value.trim();if(!v)return;D.doc("users/"+k).update({name:v}).then(function(){u.name=v;nbt.textContent="შენახულია ✓";setTimeout(function(){nbt.textContent="სახელის შენახვა"},2000)}).catch(err)};
+    nr.appendChild(nin);nr.appendChild(nbt);box.appendChild(nr);
     var pw=el("div");pw.style.margin="6px 0";var pm=u.perms||{};permBoxes(pw,pm,function(){D.doc("users/"+k).update({perms:pm}).catch(err)});box.appendChild(pw);
+    var dt=el("details");dt.style.margin="6px 0";var sm=el("summary");sm.style.cssText="cursor:pointer;padding:6px 0;font-weight:600";
+    var cnt=function(){return"🏢 ფილიალები: "+(u.brs?u.brs.length+" / "+BR.length:"ყველა (შეზღუდვის გარეშე)")};sm.textContent=cnt();dt.appendChild(sm);
+    var st=admSt[k]=admSt[k]||{q:"",sc:0},built=false,tm=null;
+    var build=function(){if(built)return;built=true;brPicker(dt,function(){return u.brs||brAllKeys()},function(a){u.brs=a;sm.textContent=cnt();clearTimeout(tm);tm=setTimeout(function(){D.doc("users/"+k).update({brs:a}).then(function(){sm.textContent=cnt()+"  ✓ შენახულია";setTimeout(function(){sm.textContent=cnt()},2000)}).catch(err)},300)},st)};
+    if(admOpen[k]){dt.open=true;build()}
+    dt.ontoggle=function(){admOpen[k]=dt.open;if(dt.open)build()};
+    box.appendChild(dt);
     var r=el("div","","row");var ni=el("input");ni.placeholder="ახალი პაროლი";var nb=el("button","პაროლის შეცვლა");nb.style.flex="0 0 auto";
     nb.onclick=function(){if(ni.value.length<4){ni.placeholder="მინ. 4 სიმბოლო";ni.value="";return}D.doc("users/"+k).update({pin:hash(ni.value+":"+k)}).then(function(){ni.value="";nb.textContent="შეცვლილია ✓";setTimeout(function(){nb.textContent="პაროლის შეცვლა"},2000)}).catch(err)};
     var db_=el("button","წაშლა","d");db_.style.flex="0 0 auto";
