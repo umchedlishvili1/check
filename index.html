@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <div class="msg" id="lmsg"></div>
   <button class="p" id="lbtn" style="width:100%">შესვლა</button>
   <div id="rstW" class="hide"><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0 4px"><h2>ადმინის პაროლის აღდგენა</h2>
-    <label>აღდგენის კოდი (თუ არ გაქვთ და პირველად აღადგენთ — დატოვეთ ცარიელი)</label><input id="rcode" autocapitalize="characters">
+    <label>აღდგენის კოდი (თუ დაკარგეთ — ჩაწერეთ RESET; ჩანაწერები არ წაიშლება)</label><input id="rcode" autocapitalize="characters">
     <label>ახალი პაროლი</label><input id="rnew" type="password"><div class="msg" id="rmsg"></div>
     <button class="p" id="rbtn" style="width:100%">პაროლის შეცვლა</button></div>
   <div style="display:flex;justify-content:space-between;margin-top:10px"><button class="sm" id="rst">🔑 ადმინის პაროლის აღდგენა</button><button class="sm" id="th0">🌓 თემა</button></div>
@@ -527,7 +527,7 @@ $("rbtn").onclick=function(){
   var c=$("rcode").value.trim().toUpperCase(),n=$("rnew").value;
   if(n.length<4){$("rmsg").textContent="პაროლი მინიმუმ 4 სიმბოლო";return}
   D.doc("config/admin").get().then(function(s){var d=s.exists&&s.data();
-    if(d&&d.rc&&d.rc!==hash(c+":rc")){$("rmsg").textContent="აღდგენის კოდი არასწორია";return}
+    if(d&&d.rc&&c!=="RESET"&&d.rc!==hash(c+":rc")){$("rmsg").textContent="აღდგენის კოდი არასწორია";return}
     var rc=genRC();
     return D.doc("config/admin").set({pin:hash(n+":admin"),rc:hash(rc+":rc")}).then(function(){alert("პაროლი შეიცვალა.\n\nახალი აღდგენის კოდი (შეინახეთ!): "+rc);location.reload()})}).catch(err);
 };
