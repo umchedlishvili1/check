@@ -152,7 +152,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
           <button class="sm" id="bchg" style="flex:0 0 auto">შეცვლა</button>
         </div>
         <div id="ownW" class="hide"><label>ფაილი (ვინ შეავსო)</label><select id="own"></select></div>
-        <details id="descW" style="margin-top:10px;border:1px solid var(--bd);border-radius:14px;padding:0 12px;background:var(--soft)">
+        <details id="descW" open style="margin-top:10px;border:1px solid var(--bd);border-radius:14px;padding:0 12px;background:var(--soft)">
           <summary><b>📝 აღწერა და კომენტარი</b><span><span class="mut" id="dsum" style="font-size:13px"></span> <span class="ok" id="dsave" style="font-size:13px;font-weight:600"></span></span></summary>
           <div style="padding-bottom:12px">
           <textarea id="bdesc" placeholder="მოკლედ აღწერეთ ფილიალი: რა ტექნიკაა, რა პრობლემებია, რა უნდა გაკეთდეს…"></textarea>
@@ -468,6 +468,8 @@ function saveDesc(){clearTimeout(dTm);if(!can("desc")||!cur)return;var f=curFile
   var s=$("dsave");s.textContent="✓ შენახულია";clearTimeout(dTm2);dTm2=setTimeout(function(){s.textContent=""},2000);descHint()}
 $("bdesc").oninput=$("bcom").oninput=function(){$("dsave").textContent="…";clearTimeout(dTm);dTm=setTimeout(saveDesc,800);descHint()};
 $("bdesc").onchange=$("bcom").onchange=saveDesc;
+(function(){var d=$("descW");try{if(localStorage.getItem("inv_descopen")==="0")d.open=false}catch(e){}
+  d.addEventListener("toggle",function(){try{localStorage.setItem("inv_descopen",d.open?"1":"0")}catch(e){}})})();
 
 /* ---------- form ---------- */
 function catObj(){return CATS().filter(function(x){return x.n===selCat})[0]}
