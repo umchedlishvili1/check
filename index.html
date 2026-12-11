@@ -86,6 +86,18 @@ select{min-height:48px;padding-right:10px;text-overflow:ellipsis}
 .it{padding:10px 12px}
 .acts button{flex:1 1 auto}
 .rem{margin:10px 0 4px;color:var(--tx)}
+.hero{background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 62%,#7c3aed));color:var(--act);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:var(--sh)}
+.hero .hn{font-size:20px;font-weight:700}.hero .hd{opacity:.85;font-size:14px;margin-top:2px}
+.hero button{width:100%;margin-top:14px;min-height:52px;background:var(--act);color:var(--ac);border:0;font-weight:700;font-size:16px;text-align:left;padding:0 16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px 14px;box-shadow:var(--sh)}
+.tile .n{font-size:28px;font-weight:800;line-height:1.1}.tile .l{font-size:13px;color:var(--mut);margin-top:2px}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qa button{min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px;padding:8px;text-align:center}
+.qa button span{font-size:22px;line-height:1}
+.qa button.p span{filter:none}
+.rec{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--bd);cursor:pointer}
+.rec:last-child{border-bottom:0}.rec .x{flex:1;min-width:0}.rec .x b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:480px){.wrap{padding:10px 10px 96px}.card{padding:12px;border-radius:14px}.bar{margin:-10px -10px 10px}.fab{right:12px}}
 </style>
 </head>
@@ -112,12 +124,19 @@ select{min-height:48px;padding-right:10px;text-overflow:ellipsis}
 
 <div id="app" class="hide">
   <div class="bar">
-    <h1>📋 ინვენტარი</h1>
+    <h1 id="homeBtn" style="cursor:pointer">📋 ინვენტარი</h1>
     <div style="display:flex;gap:6px;align-items:center"><span class="mut" id="who" style="font-size:14px"></span><button class="sm" id="th">🌓</button><button class="sm" id="out">გასვლა</button></div>
   </div>
   <div class="nav" id="nav"></div>
 
-  <div id="v_inv">
+  <div id="v_home">
+    <div class="hero" id="hHero"></div>
+    <div class="tiles" id="hTiles"></div>
+    <div class="card"><h2>⚡ სწრაფი მოქმედებები</h2><div class="qa" id="hQa"></div></div>
+    <div class="card hide" id="hRecW"><h2>🕘 ბოლოს შევსებული</h2><div id="hRec"></div></div>
+  </div>
+
+  <div id="v_inv" class="hide">
     <div class="card">
       <div id="bpick">
         <label style="margin-top:0">📍 ფილიალი</label>
@@ -286,7 +305,7 @@ var STS=[["good","კარგი","ok"],["fair","დამაკმაყოფ
 var PRS=[["low","დაბალი","mut"],["norm","საშუალო","ac"],["high","მაღალი","wr"],["urgent","გადაუდებელი","bad"]];
 var PRW={urgent:0,high:1,norm:2,low:3};
 var $=function(i){return document.getElementById(i)};
-var D=null,ME=null,cfg=null,files={},custom=[],users={},cur=null,owner=null,tab="ყველა",sortBy="type",editId=null,rows=[],view="inv",cadm=null,selCat=null,selTyp=null,A=null,picking=true;
+var D=null,ME=null,cfg=null,files={},custom=[],users={},cur=null,owner=null,tab="ყველა",sortBy="type",editId=null,rows=[],view="home",cadm=null,selCat=null,selTyp=null,A=null,picking=true;
 
 function el(t,txt,cls){var e=document.createElement(t);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
 function stL(k){return STS.filter(function(x){return x[0]===k})[0]||STS[0]}
@@ -373,16 +392,53 @@ function start(m){
   fq.onSnapshot(function(q){files={};q.docs.forEach(function(d){files[d.id]=d.data()});renderBr();renderCur();renderAdm()},function(e){err(e)});
   if(m.admin)D.collection("users").onSnapshot(function(q){users={};q.docs.forEach(function(d){users[d.id]=d.data()});renderAdm();renderOwn()});
   else{D.doc("users/"+m.u).onSnapshot(function(s){if(s.exists){ME.perms=s.data().perms||{};ME.brs=s.data().brs;if(cur&&!brOf(cur)){cur=null;picking=true}renderAll()}})}
-  renderAll();resetForm();
+  renderAll();resetForm();showView("home");
 }
-function renderAll(){renderNav();fillCats();renderBr();renderCur();renderCats();renderAdm()}
-function showView(v){view=v;["inv","cats","exp","adm"].forEach(function(k){$("v_"+k).classList.toggle("hide",k!==view)});$("fab").classList.toggle("hide",!(view==="inv"&&cur&&can("add")));renderNav();if(view==="exp")renderExp()}
+function renderAll(){renderNav();fillCats();renderBr();renderCur();renderCats();renderAdm();renderHome()}
+function showView(v){view=v;["home","inv","cats","exp","adm"].forEach(function(k){$("v_"+k).classList.toggle("hide",k!==view)});$("fab").classList.toggle("hide",!(view==="inv"&&cur&&can("add")));renderNav();if(view==="exp")renderExp();if(view==="home"){hSig="";renderHome()}window.scrollTo(0,0)}
 function renderNav(){
   var n=$("nav");n.textContent="";if(!ME)return;
-  var v=[["inv","ინვენტარი"]];if(can("cats"))v.push(["cats","კატეგორიები"]);if(ME.admin){v.push(["exp","📊 Excel ექსპორტი"]);v.push(["adm","ადმინ პანელი"])}
-  if(v.length<2)return;
+  var v=[["home","🏠 მთავარი"],["inv","ინვენტარი"]];if(can("cats"))v.push(["cats","კატეგორიები"]);if(ME.admin){v.push(["exp","📊 Excel ექსპორტი"]);v.push(["adm","ადმინ პანელი"])}
   v.forEach(function(x){var b=el("button",x[1],view===x[0]?"on":"");b.onclick=function(){showView(x[0])};n.appendChild(b)});
 }
+
+/* ---------- home ---------- */
+var hSig="";
+function openFile(f){
+  if(!ME.admin){selBr(f.bk);return}
+  $("bq").value="";cur=f.bk;owner=f.user;picking=false;tab="ყველა";resetForm();renderBr();renderOwn();renderCur();showView("inv")}
+function renderHome(){
+  if(!ME)return;
+  var fl=Object.keys(files).map(function(id){return files[id]}).filter(function(f){return ME.admin||f.user===ME.u});
+  var items=0,att=0;fl.forEach(function(f){(f.items||[]).forEach(function(i){items++;if(i.st==="broken"||i.st==="repair"||i.pr==="urgent")att++})});
+  var done=fl.filter(xHas),nb=allBr().length,b=cur&&brOf(cur),nu=Object.keys(users).length;
+  var rec=done.slice().sort(function(a,c){return(c.updated||0)-(a.updated||0)}).slice(0,5);
+  var sig=[view,ME.u,nb,done.length,items,att,cur,nu,!!can("add"),!!can("xls"),!!can("cats"),rec.map(function(f){return f.bk+f.user+(f.updated||0)}).join()].join("|");
+  if(sig===hSig)return;hSig=sig;
+  var nm=ME.admin?"ადმინი":uname(ME.u);
+  var hh=$("hHero");hh.className="hero";hh.textContent="";
+  hh.appendChild(el("div","👋 გამარჯობა, "+nm,"hn"));
+  hh.appendChild(el("div",new Date().toLocaleDateString("ka",{weekday:"long",day:"numeric",month:"long"}),"hd"));
+  var cb=el("button",b?"▶ გაგრძელება: "+b.n:"📍 აირჩიეთ ფილიალი");
+  cb.onclick=function(){showView("inv");if(!b)setTimeout(function(){$("bq").focus()},60)};hh.appendChild(cb);
+  var T=$("hTiles");T.textContent="";
+  [[ME.admin?"👥":"🏢",ME.admin?nu:nb,ME.admin?"თანამშრომელი":"ჩემი ფილიალი",""],["📁",done.length,ME.admin?"შევსებული ფაილი":"ჩემი ფაილი",""],["📦",items,"ნივთი სულ",""],["⚠️",att,"საჭიროებს ყურადღებას",att?"bad":""]].forEach(function(t){
+    var d=el("div","","tile");d.appendChild(el("div",String(t[1]),"n "+t[3]));d.appendChild(el("div",t[0]+" "+t[2],"l"));T.appendChild(d)});
+  var Q=$("hQa");Q.textContent="";
+  function qa(ic,lb,fn,p){var x=el("button","",p?"p":"");x.appendChild(el("span",ic));x.appendChild(document.createTextNode(lb));x.onclick=fn;Q.appendChild(x)}
+  if(b&&can("add"))qa("＋","ახალი ნივთი",function(){showView("inv");resetForm();fillCats();openForm()},true);
+  qa("📍","ფილიალის არჩევა",function(){showView("inv");setTimeout(function(){$("bq").focus()},60)});
+  if(done.length&&!ME.admin)qa("📁","ჩემი ფაილები",function(){showView("inv");setTimeout(function(){$("mfW").scrollIntoView({block:"start"})},60)});
+  if(ME.admin)qa("📊","Excel ექსპორტი",function(){showView("exp")});
+  else if(can("xls")&&done.length)qa("⬇️","Excel (ჩემი ფაილები)",function(){exportXlsx(true)});
+  if(can("cats"))qa("🗂","კატეგორიები",function(){showView("cats")});
+  if(ME.admin)qa("⚙️","ადმინ პანელი",function(){showView("adm")});
+  var R=$("hRec");R.textContent="";$("hRecW").classList.toggle("hide",!rec.length);
+  rec.forEach(function(f){var bb=brOf(f.bk),r=el("div","","rec"),x=el("div","","x");
+    x.appendChild(el("b",bb?bb.n:(f.bn||f.bk)));x.appendChild(el("small",(ME.admin?uname(f.user)+" · ":"")+(f.items||[]).length+" ნივთი"+(f.updated?" · "+new Date(f.updated).toLocaleDateString("ka"):""),"mut"));
+    r.appendChild(x);r.appendChild(el("span","›","mut"));if(bb)r.onclick=function(){openFile(f)};R.appendChild(r)});
+}
+$("homeBtn").onclick=function(){if(ME)showView("home")};
 
 /* ---------- branches ---------- */
 function brOk(k){return!ME||ME.admin||!ME.brs||ME.brs.indexOf(k)>=0}
@@ -391,7 +447,7 @@ function allBr(){var a=[];BR.forEach(function(b,i){var k="b"+i;if(brOk(k))a.push
 function brOf(k){return allBr().filter(function(b){return b.k===k})[0]}
 function count(k){var n=0;for(var id in files)if(files[id].bk===k)n+=(files[id].items||[]).length;return n}
 var lastBr=[],mfSig="";
-function selBr(k){$("bq").value="";cur=k;picking=false;tab="ყველა";owner=ME.admin?"admin":ME.u;try{localStorage.setItem("inv_br_"+ME.u,k)}catch(e){}resetForm();renderBr();renderOwn();renderCur();showView("inv")}
+function selBr(k,stay){$("bq").value="";cur=k;picking=false;tab="ყველა";owner=ME.admin?"admin":ME.u;try{localStorage.setItem("inv_br_"+ME.u,k)}catch(e){}resetForm();renderBr();renderOwn();renderCur();if(!stay)showView("inv")}
 function renderBr(){
   if(!ME)return;
   var s=$("bsel"),all=allBr(),q=$("bq").value.trim().toLowerCase(),list=q?all.filter(function(b){return(b.n+" "+b.r).toLowerCase().indexOf(q)>=0}):all;
@@ -410,12 +466,12 @@ function renderBr(){
       G[g].forEach(function(b){var c=count(b.k),o=el("option",b.n+(c?"   ✓ "+c:""));o.value=b.k;host.appendChild(o)})});
     s.value=list.some(function(b){return b.k===cur})?cur:"";
   }
-  renderMyFiles();
+  renderMyFiles();renderHome();
   $("bcnt").textContent=(!ME.admin&&ME.brs&&!ME.brs.length&&!custom.length)?"ფილიალები ჯერ არ არის მინიჭებული — მიმართეთ ადმინს":"";
   if(!cur&&all.length&&!q){
     var last=null;try{last=localStorage.getItem("inv_br_"+ME.u)}catch(e){}
-    if(last&&all.some(function(b){return b.k===last}))selBr(last);
-    else if(!ME.admin&&all.length===1)selBr(all[0].k)}
+    if(last&&all.some(function(b){return b.k===last}))selBr(last,true);
+    else if(!ME.admin&&all.length===1)selBr(all[0].k,true)}
 }
 $("bsel").onchange=function(){if(this.value)selBr(this.value)};
 $("bq").oninput=function(){renderBr()};
@@ -641,7 +697,7 @@ $("ucreate").onclick=function(){
   D.doc("users/"+u).set({name:$("nn").value.trim()||u,pin:hash(p+":"+u),perms:JSON.parse(JSON.stringify(newPerms)),brs:newBrs.slice(),created:Date.now()}).then(function(){$("nu").value=$("nn").value=$("np").value="";newBrs=[];drawNewBrs()}).catch(err);
 };
 function renderAdm(){
-  if(!ME||!ME.admin)return;renderExp();
+  if(!ME||!ME.admin)return;renderExp();renderHome();
   var l=$("ulist");l.textContent="";var ks=Object.keys(users).sort();$("uempty").classList.toggle("hide",ks.length>0);
   ks.forEach(function(k){
     var u=users[k],box=el("div");box.style.cssText="border-top:1px solid var(--bd);padding:10px 0";
