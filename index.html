@@ -121,6 +121,7 @@ select{min-height:48px;padding-right:10px;text-overflow:ellipsis}
     <div class="card">
       <div id="bpick">
         <label style="margin-top:0">📍 ფილიალი</label>
+        <input id="bq" type="search" placeholder="🔍 ძებნა: სახელი, ნომერი, პასუხისმგებელი…" autocomplete="off" enterkeyhint="search" style="margin-bottom:8px">
         <select id="bsel" class="bsel"></select>
         <div class="mut" id="bcnt" style="font-size:13px;margin-top:6px"></div>
         <details id="baddW" style="margin-top:6px"><summary>＋ ახალი ფილიალის დამატება</summary>
@@ -140,6 +141,8 @@ select{min-height:48px;padding-right:10px;text-overflow:ellipsis}
         </div>
       </div>
     </div>
+
+    <div class="card hide" id="mfW"><h2>📁 ჩემი შევსებული ფაილები <span class="mut" id="mfn"></span></h2><div id="mfl" style="max-height:320px;overflow:auto"></div></div>
 
     <div id="items" class="hide">
       <div class="card">
@@ -387,14 +390,16 @@ function allBr(){var a=[];BR.forEach(function(b,i){var k="b"+i;if(brOk(k))a.push
   custom.forEach(function(c){if(ME&&!ME.admin&&ME.brs&&c.by!==ME.u)return;a.push({k:"c"+c.id,n:c.name,r:"",c:0})});return a}
 function brOf(k){return allBr().filter(function(b){return b.k===k})[0]}
 function count(k){var n=0;for(var id in files)if(files[id].bk===k)n+=(files[id].items||[]).length;return n}
-function selBr(k){cur=k;picking=false;tab="ყველა";owner=ME.admin?"admin":ME.u;try{localStorage.setItem("inv_br_"+ME.u,k)}catch(e){}resetForm();renderBr();renderOwn();renderCur();showView("inv")}
+var lastBr=[],mfSig="";
+function selBr(k){$("bq").value="";cur=k;picking=false;tab="ყველა";owner=ME.admin?"admin":ME.u;try{localStorage.setItem("inv_br_"+ME.u,k)}catch(e){}resetForm();renderBr();renderOwn();renderCur();showView("inv")}
 function renderBr(){
   if(!ME)return;
-  var s=$("bsel"),list=allBr(),sig=list.map(function(b){return b.k+":"+count(b.k)}).join()+"|"+cur;
+  var s=$("bsel"),all=allBr(),q=$("bq").value.trim().toLowerCase(),list=q?all.filter(function(b){return(b.n+" "+b.r).toLowerCase().indexOf(q)>=0}):all;
+  var sig=list.map(function(b){return b.k+":"+count(b.k)}).join()+"|"+cur+"|"+q;lastBr=list;
   $("bdet").classList.toggle("hide",!cur);
   if(s.dataset.sig!==sig){
     s.dataset.sig=sig;s.textContent="";
-    var ph=el("option",list.length?"— აირჩიეთ ფილიალი ("+list.length+") —":"ფილიალები არ არის");ph.value="";s.appendChild(ph);
+    var ph=el("option",q?(list.length?"ნაპოვნია: "+list.length+" — აირჩიეთ":"ვერ მოიძებნა"):(list.length?"— აირჩიეთ ფილიალი ("+list.length+") —":"ფილიალები არ არის"));ph.value="";s.appendChild(ph);
     var G={},ord=[];
     list.forEach(function(b){var g=b.c?"🔒 დახურული":(b.r||(b.k[0]==="c"?"ჩემ მიერ დამატებული":"სხვა"));if(!G[g]){G[g]=[];ord.push(g)}G[g].push(b)});
     var rank=function(g){return g==="🔒 დახურული"?3:g==="სხვა"?1:g==="ჩემ მიერ დამატებული"?2:0};
@@ -403,15 +408,38 @@ function renderBr(){
       G[g].sort(function(x,y){return x.n.localeCompare(y.n,"ka",{numeric:true})});
       var host=s;if(ord.length>1){host=el("optgroup");host.label=g+" ("+G[g].length+")";s.appendChild(host)}
       G[g].forEach(function(b){var c=count(b.k),o=el("option",b.n+(c?"   ✓ "+c:""));o.value=b.k;host.appendChild(o)})});
-    s.value=cur||"";
+    s.value=list.some(function(b){return b.k===cur})?cur:"";
   }
+  renderMyFiles();
   $("bcnt").textContent=(!ME.admin&&ME.brs&&!ME.brs.length&&!custom.length)?"ფილიალები ჯერ არ არის მინიჭებული — მიმართეთ ადმინს":"";
-  if(!cur&&list.length){
+  if(!cur&&all.length&&!q){
     var last=null;try{last=localStorage.getItem("inv_br_"+ME.u)}catch(e){}
-    if(last&&list.some(function(b){return b.k===last}))selBr(last);
-    else if(!ME.admin&&list.length===1)selBr(list[0].k)}
+    if(last&&all.some(function(b){return b.k===last}))selBr(last);
+    else if(!ME.admin&&all.length===1)selBr(all[0].k)}
 }
 $("bsel").onchange=function(){if(this.value)selBr(this.value)};
+$("bq").oninput=function(){renderBr()};
+$("bq").onkeydown=function(e){if(e.key==="Enter"&&lastBr.length){e.preventDefault();selBr(lastBr[0].k);this.blur()}};
+function delFile(id,btn,label){
+  if(!btn.dataset.s){btn.dataset.s=1;btn.textContent="დაადასტურეთ";setTimeout(function(){btn.dataset.s="";btn.textContent=label},3000);return}
+  D.doc("files/"+id).delete().then(function(){delete files[id];mfSig="";renderBr();renderCur();renderAdm()}).catch(err)}
+function renderMyFiles(){
+  if(!ME)return;var me=ME.admin?"admin":ME.u;
+  var ids=Object.keys(files).filter(function(id){return files[id].user===me&&xHas(files[id])}).sort(function(a,b){return(files[b].updated||0)-(files[a].updated||0)});
+  var sig=ids.map(function(id){return id+":"+(files[id].items||[]).length+":"+(files[id].updated||0)}).join()+"|"+cur+"|"+!!can("del");
+  if(sig===mfSig)return;mfSig=sig;
+  $("mfW").classList.toggle("hide",!ids.length);$("mfn").textContent="("+ids.length+")";
+  var w=$("mfl");w.textContent="";
+  ids.forEach(function(id){
+    var f=files[id],b=brOf(f.bk),row=el("div","","it "+(f.bk===cur?"pr-norm":"pr-low"));row.style.cssText="display:flex;gap:8px;align-items:center";
+    var t=el("div");t.style.cssText="flex:1;min-width:0;cursor:pointer";
+    var nm=el("div",b?b.n:(f.bn||f.bk),"t");nm.style.cssText="overflow:hidden;text-overflow:ellipsis;white-space:nowrap";t.appendChild(nm);
+    t.appendChild(el("div",(f.items||[]).length+" ნივთი"+(f.updated?" · "+new Date(f.updated).toLocaleDateString("ka"):"")+(f.bk===cur?" · გახსნილია":""),"m"));
+    if(b)t.onclick=function(){selBr(f.bk);window.scrollTo(0,0)};
+    row.appendChild(t);
+    var o=el("button","გახსნა","sm");o.disabled=!b;o.onclick=t.onclick||null;row.appendChild(o);
+    if(can("del")){var d=el("button","🗑","sm d");d.onclick=function(){delFile(id,d,"🗑")};row.appendChild(d)}
+    w.appendChild(row)})}
 $("badd").onclick=function(){
   var n=$("bnew").value.trim();if(!n||!can("add"))return;
   D.collection("custom").add({name:n,by:ME.u}).then(function(r){$("bnew").value="";$("baddW").open=false;selBr("c"+r.id)}).catch(err);
@@ -640,7 +668,7 @@ function renderAdm(){
   $("fempty").classList.toggle("hide",ids.length>0);
   ids.forEach(function(id){var f=files[id],c=el("div","","it pr-norm");c.appendChild(el("div",f.bn||f.bk,"t"));
     c.appendChild(el("div",uname(f.user)+" · "+(f.items||[]).length+" ნივთი"+(f.updated?" · "+new Date(f.updated).toLocaleString("ka"):""),"m"));
-    var a=el("div","","acts"),b=el("button","გახსნა","sm");b.onclick=function(){cur=f.bk;owner=f.user;picking=false;resetForm();renderBr();renderCur();showView("inv");window.scrollTo(0,0)};a.appendChild(b);c.appendChild(a);fl.appendChild(c)});
+    var a=el("div","","acts"),b=el("button","გახსნა","sm");b.onclick=function(){cur=f.bk;owner=f.user;picking=false;resetForm();renderBr();renderCur();showView("inv");window.scrollTo(0,0)};a.appendChild(b);var dx=el("button","წაშლა","sm d");dx.onclick=function(){delFile(id,dx,"წაშლა")};a.appendChild(dx);c.appendChild(a);fl.appendChild(c)});
 }
 
 /* ---------- excel ---------- */
