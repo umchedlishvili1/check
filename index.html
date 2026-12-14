@@ -32,7 +32,10 @@ button.sm{min-height:36px;padding:4px 12px;font-size:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1 1 160px}
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;margin:-12px -12px 12px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:19;background:var(--bg)}
-.nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.nav button{display:flex;align-items:center;gap:6px;padding:8px 16px}
+.nav .ni{font-size:17px;line-height:1}
+.nav,.tabs{scrollbar-width:none}.nav::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
 .nav button,.tabs button{flex:0 0 auto;border-radius:99px}
 .nav button.on,.tabs button.on,.chipb.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
@@ -98,6 +101,20 @@ select{min-height:48px;padding-right:10px;text-overflow:ellipsis}
 .qa button.p span{filter:none}
 .rec{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--bd);cursor:pointer}
 .rec:last-child{border-bottom:0}.rec .x{flex:1;min-width:0}.rec .x b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:8px}
+.pbar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ok),var(--ac));transition:width .6s}
+.tile.clk{cursor:pointer}.tile.clk:active{transform:scale(.98)}
+.sr{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--bd);cursor:pointer}.sr:last-child{border-bottom:0}.sr .x{flex:1;min-width:0}
+.sr .x b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){
+ .nav{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;gap:0;flex-wrap:nowrap;justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--bd)}
+ .nav button{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;border:0;background:none;border-radius:12px;padding:6px 2px;min-height:54px;font-size:11px;color:var(--mut);box-shadow:none}
+ .nav button.on{background:none;color:var(--ac);font-weight:700}
+ .nav button.on .ni{transform:translateY(-1px) scale(1.12)}
+ .nav .ni{font-size:22px;transition:transform .15s}
+ .wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
+ .fab{bottom:calc(78px + env(safe-area-inset-bottom,0px))!important}
+}
 @media(max-width:480px){.wrap{padding:10px 10px 96px}.card{padding:12px;border-radius:14px}.bar{margin:-10px -10px 10px}.fab{right:12px}}
 </style>
 </head>
@@ -131,7 +148,10 @@ select{min-height:48px;padding-right:10px;text-overflow:ellipsis}
 
   <div id="v_home">
     <div class="hero" id="hHero"></div>
+    <div class="card" style="padding:10px 12px"><input id="hq" type="search" placeholder="🔎 ნივთის ძებნა: ინვ. №, სერიული, მოდელი, ტიპი…" autocomplete="off"><div id="hQr"></div></div>
+    <div class="card hide" id="hProg"></div>
     <div class="tiles" id="hTiles"></div>
+    <div class="card hide" id="hAtt"><h2>⚠️ საჭიროებს ყურადღებას</h2><div id="hAttL"></div></div>
     <div class="card"><h2>⚡ სწრაფი მოქმედებები</h2><div class="qa" id="hQa"></div></div>
     <div class="card hide" id="hRecW"><h2>🕘 ბოლოს შევსებული</h2><div id="hRec"></div></div>
   </div>
@@ -242,6 +262,7 @@ select{min-height:48px;padding-right:10px;text-overflow:ellipsis}
   <div id="rows"></div>
   <div class="foot"><button id="radd">＋ კიდევ ერთი</button><button class="p" id="save">შენახვა</button></div>
 </div></div>
+<div id="scan" class="hide" style="position:fixed;inset:0;z-index:95;background:#000;display:flex;flex-direction:column"><video id="scv" playsinline muted style="flex:1;min-height:0;width:100%;object-fit:cover"></video><div style="padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;color:#fff"><span style="flex:1">მიუშვირეთ კამერა ბარკოდს ან QR-ს</span><button id="scx">გაუქმება</button></div></div>
 <div id="lb" class="hide"><img id="lbi" alt=""><div style="display:flex;gap:10px"><button id="lbd" class="d hide">🗑 წაშლა</button><button id="lbx">დახურვა</button></div></div>
 
 <script>
@@ -310,6 +331,10 @@ var D=null,ME=null,cfg=null,files={},custom=[],users={},cur=null,owner=null,tab=
 function el(t,txt,cls){var e=document.createElement(t);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
 function stL(k){return STS.filter(function(x){return x[0]===k})[0]||STS[0]}
 function prL(k){return PRS.filter(function(x){return x[0]===k})[0]||PRS[1]}
+function p2(n){return(n<10?"0":"")+n}
+function fD(t){var d=t?new Date(t):new Date();return p2(d.getDate())+"."+p2(d.getMonth()+1)+"."+d.getFullYear()}
+function fDT(t){var d=t?new Date(t):new Date();return fD(d)+" "+p2(d.getHours())+":"+p2(d.getMinutes())}
+function fLong(d){return["კვირა","ორშაბათი","სამშაბათი","ოთხშაბათი","ხუთშაბათი","პარასკევი","შაბათი"][d.getDay()]+", "+d.getDate()+" "+["იანვარი","თებერვალი","მარტი","აპრილი","მაისი","ივნისი","ივლისი","აგვისტო","სექტემბერი","ოქტომბერი","ნოემბერი","დეკემბერი"][d.getMonth()]}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function hash(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h)}
 function CATS(){return(cfg&&cfg.cats)||DCATS}
@@ -398,32 +423,62 @@ function renderAll(){renderNav();fillCats();renderBr();renderCur();renderCats();
 function showView(v){view=v;["home","inv","cats","exp","adm"].forEach(function(k){$("v_"+k).classList.toggle("hide",k!==view)});$("fab").classList.toggle("hide",!(view==="inv"&&cur&&can("add")));renderNav();if(view==="exp")renderExp();if(view==="home"){hSig="";renderHome()}window.scrollTo(0,0)}
 function renderNav(){
   var n=$("nav");n.textContent="";if(!ME)return;
-  var v=[["home","🏠 მთავარი"],["inv","ინვენტარი"]];if(can("cats"))v.push(["cats","კატეგორიები"]);if(ME.admin){v.push(["exp","📊 Excel ექსპორტი"]);v.push(["adm","ადმინ პანელი"])}
-  v.forEach(function(x){var b=el("button",x[1],view===x[0]?"on":"");b.onclick=function(){showView(x[0])};n.appendChild(b)});
+  var v=[["home","🏠","მთავარი"],["inv","📦","ინვენტარი"]];if(can("cats"))v.push(["cats","🗂","კატეგორიები"]);if(ME.admin){v.push(["exp","📊","Excel"]);v.push(["adm","⚙️","ადმინი"])}
+  v.forEach(function(x){var b=el("button","",view===x[0]?"on":"");b.appendChild(el("span",x[1],"ni"));b.appendChild(el("span",x[2],"nl"));b.onclick=function(){showView(x[0])};n.appendChild(b)});
 }
 
 /* ---------- home ---------- */
-var hSig="";
+var hSig="",attOpen=false;
 function openFile(f){
   if(!ME.admin){selBr(f.bk);return}
   $("bq").value="";cur=f.bk;owner=f.user;picking=false;tab="ყველა";resetForm();renderBr();renderOwn();renderCur();showView("inv")}
+function myFiles(){return Object.keys(files).map(function(id){return files[id]}).filter(function(f){return ME.admin||f.user===ME.u})}
+function itemRow(f,i,showEmp){
+  var bb=brOf(f.bk),r=el("div","","sr"),x=el("div","","x"),s=stL(i.st);
+  x.appendChild(el("b",i.type+(i.name?" · "+i.name:"")));
+  x.appendChild(el("small",(i.inv?"ინვ. № "+i.inv+" · ":"")+(i.sn?"სერია "+i.sn+" · ":"")+(bb?bb.n:(f.bn||f.bk))+(showEmp&&ME.admin?" · "+uname(f.user):""),"mut"));
+  r.appendChild(x);r.appendChild(el("span",s[1],"b "+s[2]));if(bb)r.onclick=function(){openFile(f)};return r}
+function renderSearch(){
+  var q=$("hq").value.trim().toLowerCase(),R=$("hQr");R.textContent="";if(!ME||!q)return;
+  var toks=q.split(/\s+/),out=[],total=0;
+  myFiles().forEach(function(f){var bb=brOf(f.bk),bn=bb?bb.n:(f.bn||"");(f.items||[]).forEach(function(i){
+    var hay=[i.type,i.name,i.inv,i.sn,i.cat,i.cm,bn].join(" ").toLowerCase();
+    if(toks.every(function(t){return hay.indexOf(t)>=0})){total++;if(out.length<15)out.push([f,i])}})});
+  if(!total){R.appendChild(el("p","ვერაფერი მოიძებნა","mut"));return}
+  var h=el("div","ნაპოვნია: "+total+(total>15?" (ნაჩვენებია 15)":""),"mut");h.style.cssText="font-size:13px;margin:8px 0 2px";R.appendChild(h);
+  out.forEach(function(o){R.appendChild(itemRow(o[0],o[1],true))})}
+$("hq").oninput=renderSearch;
 function renderHome(){
   if(!ME)return;
-  var fl=Object.keys(files).map(function(id){return files[id]}).filter(function(f){return ME.admin||f.user===ME.u});
-  var items=0,att=0;fl.forEach(function(f){(f.items||[]).forEach(function(i){items++;if(i.st==="broken"||i.st==="repair"||i.pr==="urgent")att++})});
+  var fl=myFiles(),items=0,att=[];
+  fl.forEach(function(f){(f.items||[]).forEach(function(i){items++;if(i.st==="broken"||i.st==="repair"||i.pr==="urgent")att.push([f,i])})});
   var done=fl.filter(xHas),nb=allBr().length,b=cur&&brOf(cur),nu=Object.keys(users).length;
   var rec=done.slice().sort(function(a,c){return(c.updated||0)-(a.updated||0)}).slice(0,5);
-  var sig=[view,ME.u,nb,done.length,items,att,cur,nu,!!can("add"),!!can("xls"),!!can("cats"),rec.map(function(f){return f.bk+f.user+(f.updated||0)}).join()].join("|");
+  var sig=[view,ME.u,nb,done.length,items,att.length,cur,nu,attOpen,!!can("add"),!!can("xls"),!!can("cats"),rec.map(function(f){return f.bk+f.user+(f.updated||0)}).join()].join("|");
+  renderSearch();
   if(sig===hSig)return;hSig=sig;
   var nm=ME.admin?"ადმინი":uname(ME.u);
   var hh=$("hHero");hh.className="hero";hh.textContent="";
   hh.appendChild(el("div","👋 გამარჯობა, "+nm,"hn"));
-  hh.appendChild(el("div",new Date().toLocaleDateString("ka",{weekday:"long",day:"numeric",month:"long"}),"hd"));
+  hh.appendChild(el("div",fLong(new Date()),"hd"));
   var cb=el("button",b?"▶ გაგრძელება: "+b.n:"📍 აირჩიეთ ფილიალი");
   cb.onclick=function(){showView("inv");if(!b)setTimeout(function(){$("bq").focus()},60)};hh.appendChild(cb);
+  // progress
+  var fb={},tot,fd;
+  done.forEach(function(f){if((f.items||[]).length&&brOf(f.bk))fb[f.bk]=1});fd=Object.keys(fb).length;
+  tot=allBr().filter(function(x){return!x.c}).length;
+  var P=$("hProg");P.classList.toggle("hide",!tot);P.textContent="";
+  if(tot){var pc=Math.min(100,fd*100/tot);pc=pc<10?Math.round(pc*10)/10:Math.round(pc);var hd=el("div");hd.style.cssText="display:flex;justify-content:space-between;align-items:baseline";
+    hd.appendChild(el("b","📈 პროგრესი"));hd.appendChild(el("b",pc+"%","ac"));P.appendChild(hd);
+    P.appendChild(el("div","შევსებულია "+fd+" / "+tot+" ფილიალი","mut"));var bar=el("div","","pbar"),ii=el("i");ii.style.width=(fd?Math.max(pc,2):0)+"%";bar.appendChild(ii);P.appendChild(bar)}
+  // tiles
   var T=$("hTiles");T.textContent="";
-  [[ME.admin?"👥":"🏢",ME.admin?nu:nb,ME.admin?"თანამშრომელი":"ჩემი ფილიალი",""],["📁",done.length,ME.admin?"შევსებული ფაილი":"ჩემი ფაილი",""],["📦",items,"ნივთი სულ",""],["⚠️",att,"საჭიროებს ყურადღებას",att?"bad":""]].forEach(function(t){
-    var d=el("div","","tile");d.appendChild(el("div",String(t[1]),"n "+t[3]));d.appendChild(el("div",t[0]+" "+t[2],"l"));T.appendChild(d)});
+  [[ME.admin?"👥":"🏢",ME.admin?nu:nb,ME.admin?"თანამშრომელი":"ჩემი ფილიალი","",0],["📁",done.length,ME.admin?"შევსებული ფაილი":"ჩემი ფაილი","",0],["📦",items,"ნივთი სულ","",0],["⚠️",att.length,"საჭიროებს ყურადღებას",att.length?"bad":"",1]].forEach(function(t){
+    var d=el("div","","tile"+(t[4]&&att.length?" clk":""));d.appendChild(el("div",String(t[1]),"n "+t[3]));d.appendChild(el("div",t[0]+" "+t[2],"l"));
+    if(t[4]&&att.length)d.onclick=function(){attOpen=!attOpen;hSig="";renderHome()};T.appendChild(d)});
+  var AW=$("hAtt");AW.classList.toggle("hide",!(attOpen&&att.length));var AL=$("hAttL");AL.textContent="";
+  if(attOpen)att.slice(0,40).forEach(function(o){AL.appendChild(itemRow(o[0],o[1],true))});
+  // actions
   var Q=$("hQa");Q.textContent="";
   function qa(ic,lb,fn,p){var x=el("button","",p?"p":"");x.appendChild(el("span",ic));x.appendChild(document.createTextNode(lb));x.onclick=fn;Q.appendChild(x)}
   if(b&&can("add"))qa("＋","ახალი ნივთი",function(){showView("inv");resetForm();fillCats();openForm()},true);
@@ -435,7 +490,7 @@ function renderHome(){
   if(ME.admin)qa("⚙️","ადმინ პანელი",function(){showView("adm")});
   var R=$("hRec");R.textContent="";$("hRecW").classList.toggle("hide",!rec.length);
   rec.forEach(function(f){var bb=brOf(f.bk),r=el("div","","rec"),x=el("div","","x");
-    x.appendChild(el("b",bb?bb.n:(f.bn||f.bk)));x.appendChild(el("small",(ME.admin?uname(f.user)+" · ":"")+(f.items||[]).length+" ნივთი"+(f.updated?" · "+new Date(f.updated).toLocaleDateString("ka"):""),"mut"));
+    x.appendChild(el("b",bb?bb.n:(f.bn||f.bk)));x.appendChild(el("small",(ME.admin?uname(f.user)+" · ":"")+(f.items||[]).length+" ნივთი"+(f.updated?" · "+fD(f.updated):""),"mut"));
     r.appendChild(x);r.appendChild(el("span","›","mut"));if(bb)r.onclick=function(){openFile(f)};R.appendChild(r)});
 }
 $("homeBtn").onclick=function(){if(ME)showView("home")};
@@ -490,7 +545,7 @@ function renderMyFiles(){
     var f=files[id],b=brOf(f.bk),row=el("div","","it "+(f.bk===cur?"pr-norm":"pr-low"));row.style.cssText="display:flex;gap:8px;align-items:center";
     var t=el("div");t.style.cssText="flex:1;min-width:0;cursor:pointer";
     var nm=el("div",b?b.n:(f.bn||f.bk),"t");nm.style.cssText="overflow:hidden;text-overflow:ellipsis;white-space:nowrap";t.appendChild(nm);
-    t.appendChild(el("div",(f.items||[]).length+" ნივთი"+(f.updated?" · "+new Date(f.updated).toLocaleDateString("ka"):"")+(f.bk===cur?" · გახსნილია":""),"m"));
+    t.appendChild(el("div",(f.items||[]).length+" ნივთი"+(f.updated?" · "+fD(f.updated):"")+(f.bk===cur?" · გახსნილია":""),"m"));
     if(b)t.onclick=function(){selBr(f.bk);window.scrollTo(0,0)};
     row.appendChild(t);
     var o=el("button","გახსნა","sm");o.disabled=!b;o.onclick=t.onclick||null;row.appendChild(o);
@@ -546,6 +601,19 @@ function dd(host,lbl,opts,get,set){var d=el("div");d.appendChild(el("label",lbl)
   opts.forEach(function(o){var op=el("option",o[1]);op.value=o[0];sl.appendChild(op)});
   var paint=function(){var o=opts.filter(function(x){return x[0]===sl.value})[0];sl.style.borderLeftColor=o?SCOL[o[2]]:""};
   sl.value=get();paint();sl.onchange=function(){set(sl.value);paint()};d.appendChild(sl);host.appendChild(d);return sl}
+function scanInto(inp){
+  var BD=window.BarcodeDetector;if(!BD||!navigator.mediaDevices){alert("ამ მოწყობილობაზე სკანირება მიუწვდომელია");return}
+  var det=new BD(),v=$("scv"),stream=null,on=true;
+  function stop(){on=false;if(stream)stream.getTracks().forEach(function(t){t.stop()});v.srcObject=null;$("scan").classList.add("hide")}
+  $("scx").onclick=stop;
+  navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(st){
+    if(!on){st.getTracks().forEach(function(t){t.stop()});return}
+    stream=st;v.srcObject=st;$("scan").classList.remove("hide");v.play().catch(function(){});
+    (function loop(){if(!on)return;det.detect(v).then(function(r){
+      if(r&&r.length&&r[0].rawValue){inp.value=r[0].rawValue;inp.dispatchEvent(new Event("input"));if(navigator.vibrate)navigator.vibrate(60);stop()}else setTimeout(loop,200)}).catch(function(){setTimeout(loop,300)})})()
+  }).catch(function(){alert("კამერაზე წვდომა ვერ მოხერხდა")})}
+function addScan(inp){if(!window.BarcodeDetector||!navigator.mediaDevices)return;var d=inp.parentNode;d.style.position="relative";inp.style.paddingRight="48px";
+  var sb=el("button","📷");sb.title="სკანირება";sb.style.cssText="position:absolute;right:3px;bottom:3px;min-height:40px;min-width:42px;padding:0;border:0;background:none;font-size:20px";sb.onclick=function(){scanInto(inp)};d.appendChild(sb)}
 function renderRows(){
   var w=$("rows");w.textContent="";var pv=isProv();
   rows.forEach(function(r,i){
@@ -560,7 +628,7 @@ function renderRows(){
       ps.onchange=function(){if(ps.value==="__o"){pi.classList.remove("hide");pi.focus();r.name=pi.value}else{pi.classList.add("hide");r.name=ps.value}};
       pi.oninput=function(){r.name=pi.value};pd.appendChild(ps);pd.appendChild(pi);box.appendChild(pd);
     }else fld(box,"მოდელი / დასახელება","name","მაგ. HP ProBook 450");
-    var g1=el("div","","g2");fld(g1,"ინვენტარის №","inv");fld(g1,pv?"ხელშეკრულება / ტარიფი":"სერიული №","sn");box.appendChild(g1);
+    var g1=el("div","","g2");addScan(fld(g1,"ინვენტარის №","inv"));addScan(fld(g1,pv?"ხელშეკრულება / ტარიფი":"სერიული №","sn"));box.appendChild(g1);
     var g2=el("div","","g2");g2.style.marginTop="2px";
     dd(g2,"მდგომარეობა",STS,function(){return r.st},function(v){r.st=v});
     dd(g2,"პრიორიტეტი",PRS,function(){return r.pr},function(v){r.pr=v});box.appendChild(g2);
@@ -586,7 +654,10 @@ $("fclose").onclick=function(){closeForm();resetForm()};
 $("save").onclick=function(){
   if(!cur||!can(editId?"edit":"add"))return;
   var ty=selTyp==="__o"?$("typo").value.trim():selTyp;if(!ty)ty="სხვა";
-  var f=curFile(),cat=selCat;
+  var f=curFile(),cat=selCat,dup=null;
+  rows.forEach(function(r){var v=(r.inv||"").trim().toLowerCase();if(!v||dup)return;
+    Object.keys(files).forEach(function(id){(files[id].items||[]).forEach(function(x){if(dup||(x.inv||"").trim().toLowerCase()!==v)return;if(id===fid()&&x.id===editId)return;dup={inv:r.inv.trim(),f:files[id]}})})});
+  if(dup){var db=brOf(dup.f.bk);if(!confirm("ინვენტარის № "+dup.inv+" უკვე არსებობს ("+(db?db.n:(dup.f.bn||dup.f.bk))+").\nმაინც შეინახოთ?"))return}
   var made=rows.map(function(r,i){return{id:(editId&&i===0)?editId:uid(),cat:cat,type:ty,name:r.name.trim(),inv:r.inv.trim(),sn:r.sn.trim(),st:r.st,pr:r.pr,cm:r.cm.trim(),ph:r.ph||[]}});
   if(editId)f.items=f.items.map(function(x){return x.id===editId?made[0]:x});else f.items=f.items.concat(made);
   put(f);closeForm();resetForm();
@@ -619,6 +690,7 @@ function renderItems(){
     if(can("edit")){
       var cb=el("button","📷 ფოტო","sm");var inp=picker(function(ids){var g=curFile();g.items.forEach(function(x){if(x.id===i.id)x.ph=(x.ph||[]).concat(ids)});put(g)},cb);a.appendChild(cb);a.appendChild(inp);
       var e=el("button","✎ შეცვლა","sm");e.onclick=function(){editId=i.id;selCat=i.cat;selTyp=null;fillCats();var o=catObj();selTyp=(o&&o.t.indexOf(i.type)>=0)?i.type:"__o";if(selTyp==="__o")$("typo").value=i.type;rows=[{name:i.name,inv:i.inv||"",sn:i.sn||"",st:i.st,pr:i.pr||"norm",cm:i.cm||"",ph:(i.ph||[]).slice()}];$("ftitle").textContent="რედაქტირება";$("save").textContent="განახლება";fillCats();openForm()};a.appendChild(e)}
+    if(can("add")){var dp=el("button","⧉ ასლი","sm");dp.onclick=function(){editId=null;selCat=i.cat;selTyp=null;fillCats();var o=catObj();selTyp=(o&&o.t.indexOf(i.type)>=0)?i.type:"__o";if(selTyp==="__o")$("typo").value=i.type;rows=[{name:i.name||"",inv:"",sn:"",st:i.st,pr:i.pr||"norm",cm:i.cm||"",ph:[]}];$("ftitle").textContent="ახალი ნივთი (ასლი)";$("save").textContent="შენახვა";fillCats();openForm()};a.appendChild(dp)}
     if(can("del")){var d=el("button","🗑","sm d");d.onclick=function(){if(d.dataset.s){var g=curFile();g.items=g.items.filter(function(x){return x.id!==i.id});put(g)}else{d.dataset.s=1;d.textContent="დაადასტურეთ";setTimeout(function(){d.dataset.s="";d.textContent="🗑"},2500)}};a.appendChild(d)}
     c.appendChild(a);L.appendChild(c);
   });
@@ -723,7 +795,7 @@ function renderAdm(){
   var fl=$("flist");fl.textContent="";var ids=Object.keys(files).sort(function(a,b){return (files[b].updated||0)-(files[a].updated||0)});
   $("fempty").classList.toggle("hide",ids.length>0);
   ids.forEach(function(id){var f=files[id],c=el("div","","it pr-norm");c.appendChild(el("div",f.bn||f.bk,"t"));
-    c.appendChild(el("div",uname(f.user)+" · "+(f.items||[]).length+" ნივთი"+(f.updated?" · "+new Date(f.updated).toLocaleString("ka"):""),"m"));
+    c.appendChild(el("div",uname(f.user)+" · "+(f.items||[]).length+" ნივთი"+(f.updated?" · "+fDT(f.updated):""),"m"));
     var a=el("div","","acts"),b=el("button","გახსნა","sm");b.onclick=function(){cur=f.bk;owner=f.user;picking=false;resetForm();renderBr();renderCur();showView("inv");window.scrollTo(0,0)};a.appendChild(b);var dx=el("button","წაშლა","sm d");dx.onclick=function(){delFile(id,dx,"წაშლა")};a.appendChild(dx);c.appendChild(a);fl.appendChild(c)});
 }
 
@@ -746,7 +818,7 @@ function xThumb(u){return new Promise(function(res){var img=new Image();img.onlo
 function xLoadPhoto(id){return claude.use("assets").then(function(A){return A?A.urlFor(id):""}).then(function(u){return u?xThumb(u):null}).catch(function(){return null})}
 function xLines(t,w){var n=0;String(t||"").split(/\r?\n/).forEach(function(p){n+=Math.max(1,Math.ceil(p.length/w))});return Math.max(1,n)}
 async function buildWb(list,o){
-  var wb=new ExcelJS.Workbook(),used={},today=new Date().toLocaleDateString("ka"),sheets=[],names=[],tot=0,PHN=6,TH=92,load=o.photoFn||xLoadPhoto,cache={},done=0,need=0;
+  var wb=new ExcelJS.Workbook(),used={},today=fD(),sheets=[],names=[],tot=0,PHN=6,TH=92,load=o.photoFn||xLoadPhoto,cache={},done=0,need=0;
   wb.creator="ფილიალების ინვენტარი";wb.created=new Date();
   var sumName=o.summary?shName("შეჯამება",used):null;
   var wsSum=o.summary?wb.addWorksheet(sumName,{views:[{state:"frozen",ySplit:4}]}):null;
@@ -761,7 +833,7 @@ async function buildWb(list,o){
     ws.columns=W.map(function(w){return{width:w}});
     var lastC=10+maxPh;
     var hdr=[["ფილიალი",b.n],["თანამშრომელი",emp],["პასუხისმგებელი",b.r||"—"],["აღწერა",f.desc||"—"],["კომენტარი",f.comment||"—"],["ნივთების რაოდენობა",items.length]];
-    if(f.updated)hdr.push(["ბოლო ცვლილება",new Date(f.updated).toLocaleString("ka")]);
+    if(f.updated)hdr.push(["ბოლო ცვლილება",fDT(f.updated)]);
     hdr.forEach(function(h,ri){var r=ws.getRow(ri+1);ws.mergeCells(ri+1,1,ri+1,2);ws.mergeCells(ri+1,3,ri+1,10);
       var a=r.getCell(1),v=r.getCell(3);a.value=h[0];v.value=h[1];a.font={bold:true};a.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFE8EEF7"}};
       a.alignment={vertical:"top",wrapText:true};v.alignment={vertical:"top",wrapText:true,horizontal:"left"};a.border=XBD;v.border=XBD;
@@ -799,7 +871,7 @@ async function buildWb(list,o){
     wsSum.getCell(3,1).value="სულ: "+list.length+" ფილიალი · "+tot+" ნივთი";wsSum.getCell(3,1).font={color:{argb:"FF667388"}};
     var h4=wsSum.getRow(4);["თანამშრომელი","ფილიალი","პასუხისმგებელი","ნივთები","ბოლო ცვლილება","აღწერა","კომენტარი"].forEach(function(t,c){h4.getCell(c+1).value=t});xHead(h4,7);
     sheets.forEach(function(x,ri){var r=wsSum.getRow(5+ri);
-      [x.emp,{text:x.b.n,hyperlink:"#'"+x.sn.replace(/'/g,"''")+"'!A1"},x.b.r||"",x.n,x.f.updated?new Date(x.f.updated).toLocaleString("ka"):"",x.f.desc||"",x.f.comment||""].forEach(function(v,c){
+      [x.emp,{text:x.b.n,hyperlink:"#'"+x.sn.replace(/'/g,"''")+"'!A1"},x.b.r||"",x.n,x.f.updated?fDT(x.f.updated):"",x.f.desc||"",x.f.comment||""].forEach(function(v,c){
         var cl=r.getCell(c+1);cl.value=(v===""?null:v);cl.alignment={vertical:"top",wrapText:true};cl.border=XBD});
       r.getCell(2).font={color:{argb:"FF2563EB"},underline:true};
       var ln=Math.max(xLines(x.f.desc,62),xLines(x.f.comment,44));if(ln>1)r.height=Math.min(300,15.5*ln)});
@@ -843,7 +915,7 @@ function renderExp(){
     var c=el("input");c.type="checkbox";c.checked=!!xSel[e.u]&&e.fs.length>0;c.disabled=!e.fs.length;c.style.marginTop="2px";
     c.onchange=function(){xSel[e.u]=c.checked;renderXSum()};
     var d=el("div");d.style.cssText="flex:1;min-width:0";var t=el("div");t.appendChild(el("b",e.name));t.appendChild(el("small","  ("+e.u+")","mut"));d.appendChild(t);
-    var m=el("div",e.fs.length?e.fs.length+" ფილიალი · "+e.items+" ნივთი"+(e.upd?" · "+new Date(e.upd).toLocaleDateString("ka"):""):"ჯერ არაფერი შეუვსია","mut");m.style.fontSize="13px";d.appendChild(m);
+    var m=el("div",e.fs.length?e.fs.length+" ფილიალი · "+e.items+" ნივთი"+(e.upd?" · "+fD(e.upd):""):"ჯერ არაფერი შეუვსია","mut");m.style.fontSize="13px";d.appendChild(m);
     if(e.fs.length){var nm=xSort(e.fs).map(function(f){return(brOf(f.bk)||{n:f.bn||""}).n.replace(/\s*\(.*$/,"")}),sh=nm.slice(0,5).join(", ")+(nm.length>5?" … +"+(nm.length-5):"");
       var b=el("div",sh,"mut");b.style.cssText="font-size:12px;margin-top:2px";d.appendChild(b)}
     l.appendChild(c);l.appendChild(d);host.appendChild(l)});
